@@ -1,0 +1,1647 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>静境 · 环境音番茄钟</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@200;300;400&family=Inter:wght@200;300;400;500&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    /* 底部像素带布局变量：自然高度，不再写死 --band-h / --bar-h */
+    --grid-gap: 3px;        /* 像素格间距 */
+    --cell-min: 8px;        /* 自适应列的最小边长（宽屏下约排 4~5 行） */
+    --bar-raise: 26px;      /* 底部模块距屏幕底边的上移量 */
+    --bar-reserve: 150px;   /* 主视觉区为底部模块预留的避让空间（含上移量与安全间隙） */
+  }
+
+  html, body {
+    height: 100%;
+    width: 100%;
+    overflow: hidden;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: #080A0F;
+    color: rgba(255, 255, 255, 0.78);
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+
+  /* ============================================
+   *  背景底层：基础渐变 + 场景氛围光晕层
+   * ============================================ */
+  body {
+    background: radial-gradient(ellipse at 50% 40%, #101520 0%, #080A0F 70%);
+    transition: background 3s ease;
+  }
+  /* 专注呼吸态 */
+  body.focusing {
+    background: radial-gradient(ellipse at 50% 40%, #151C2C 0%, #080A0F 70%);
+  }
+
+  /* 氛围光晕层（CSS 驱动，多场景叠加时自然融合） */
+  .scene-halo {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    overflow: hidden;
+  }
+  .scene-halo::before,
+  .scene-halo::after,
+  .scene-halo .fire-layer,
+  .scene-halo .cafe-bokeh {
+    content: '';
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 1.2s ease;
+    mix-blend-mode: screen;
+  }
+
+  /* 雨：深蓝青冷调 */
+  body.scene-rain .scene-halo::before {
+    opacity: 1;
+    background:
+      radial-gradient(ellipse at 50% 30%, rgba(70, 110, 170, 0.14) 0%, transparent 60%),
+      linear-gradient(180deg, rgba(40, 70, 120, 0.08) 0%, rgba(15, 25, 50, 0.02) 100%);
+  }
+
+  /* 篝火：底部琥珀火光 */
+  body.scene-fire .scene-halo::after {
+    opacity: 1;
+    background: radial-gradient(ellipse at 50% 100%, rgba(220, 140, 60, 0.18) 0%, rgba(180, 80, 30, 0.08) 40%, transparent 70%);
+    animation: fireHalo 5s ease-in-out infinite;
+  }
+  @keyframes fireHalo {
+    0%, 100% { opacity: 1; transform: scaleY(1); }
+    50% { opacity: 0.75; transform: scaleY(1.05); }
+  }
+
+  /* 咖啡馆：暖棕焦外散景 */
+  body.scene-cafe .scene-halo .cafe-bokeh {
+    opacity: 1;
+    background:
+      radial-gradient(80px 80px at 18% 28%, rgba(220, 180, 130, 0.12), transparent 70%),
+      radial-gradient(120px 120px at 82% 35%, rgba(200, 150, 100, 0.10), transparent 70%),
+      radial-gradient(90px 90px at 40% 72%, rgba(230, 190, 140, 0.09), transparent 70%),
+      radial-gradient(160px 160px at 70% 80%, rgba(180, 130, 80, 0.08), transparent 70%),
+      radial-gradient(60px 60px at 10% 85%, rgba(210, 160, 110, 0.10), transparent 70%);
+    animation: bokehFloat 14s ease-in-out infinite alternate;
+  }
+  @keyframes bokehFloat {
+    from { transform: translate3d(0, 0, 0) scale(1); }
+    to   { transform: translate3d(10px, -8px, 0) scale(1.04); }
+  }
+
+  /* Canvas 粒子层 */
+  .scene-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* 专注微光覆盖层 */
+  body.focusing::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(ellipse at 50% 40%, rgba(100, 140, 220, 0.06) 0%, transparent 60%);
+    animation: breathe 6s ease-in-out infinite;
+    pointer-events: none;
+    z-index: 2;
+  }
+  @keyframes breathe {
+    0%, 100% { opacity: 0.4; transform: scale(1); }
+    50% { opacity: 0.8; transform: scale(1.03); }
+  }
+
+  /* 毛玻璃通用 */
+  .glass {
+    background: rgba(255, 255, 255, 0.04);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 14px;
+  }
+
+  /* 等宽数字 */
+  .tabular {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+
+  /* 主倒计时 */
+  .timer-display {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+    font-weight: 200;
+    font-size: clamp(96px, 16vw, 220px);
+    line-height: 1;
+    letter-spacing: -0.04em;
+    color: rgba(255, 255, 255, 0.92);
+    text-shadow: 0 0 60px rgba(120, 160, 220, 0.08);
+    cursor: text;
+    transition: text-shadow 0.6s ease;
+  }
+  body.focusing .timer-display {
+    text-shadow: 0 0 80px rgba(120, 160, 220, 0.18);
+  }
+
+  /* 主视觉区：底部预留避让空间，使居中内容不与像素带重叠（底部模块现为自然高度） */
+  main {
+    padding-bottom: var(--bar-reserve);
+  }
+
+  /* 顶部状态标题 —— 升级后 */
+  .phase-title {
+    font-size: 1.4rem;
+    font-weight: 300;
+    color: rgba(255, 255, 255, 0.82);
+    letter-spacing: 0.35em;
+    text-shadow: 0 0 24px rgba(180, 200, 240, 0.18), 0 0 48px rgba(120, 160, 220, 0.08);
+    transition: color 0.6s ease, text-shadow 0.6s ease;
+  }
+  body.focusing .phase-title {
+    color: rgba(255, 255, 255, 0.9);
+    text-shadow: 0 0 32px rgba(180, 210, 255, 0.28), 0 0 64px rgba(120, 160, 220, 0.12);
+  }
+
+  /* 胶囊切换按钮 */
+  .phase-pill {
+    padding: 6px 18px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 300;
+    color: rgba(255, 255, 255, 0.45);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    background: rgba(255, 255, 255, 0.02);
+    cursor: pointer;
+    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .phase-pill:hover { color: rgba(255, 255, 255, 0.7); }
+  .phase-pill.active {
+    color: rgba(255, 255, 255, 0.9);
+    border-color: rgba(150, 180, 230, 0.25);
+    background: rgba(255, 255, 255, 0.05);
+    box-shadow: 0 0 20px rgba(120, 160, 220, 0.08);
+  }
+
+  /* 主控制按钮 */
+  .btn-primary {
+    width: 68px;
+    height: 68px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.05);
+    backdrop-filter: blur(16px);
+    color: rgba(255, 255, 255, 0.85);
+    cursor: pointer;
+    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .btn-primary:hover {
+    background: rgba(255, 255, 255, 0.08);
+    box-shadow: 0 0 30px rgba(120, 160, 220, 0.12);
+    transform: scale(1.04);
+  }
+  .btn-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.03);
+    color: rgba(255, 255, 255, 0.5);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.3s ease;
+    flex-shrink: 0;
+  }
+  .btn-icon:hover {
+    color: rgba(255, 255, 255, 0.85);
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  /* 环境音胶囊 */
+  .sound-pill {
+    padding: 10px 18px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    background: rgba(255, 255, 255, 0.025);
+    color: rgba(255, 255, 255, 0.45);
+    font-size: 13px;
+    font-weight: 300;
+    cursor: pointer;
+    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    min-width: 110px;
+  }
+  .sound-pill:hover { color: rgba(255, 255, 255, 0.7); }
+  .sound-pill.on {
+    color: rgba(255, 255, 255, 0.92);
+    border-color: rgba(150, 180, 230, 0.3);
+    background: rgba(255, 255, 255, 0.05);
+    box-shadow: 0 0 24px rgba(120, 160, 220, 0.1);
+  }
+  .vol-wrap {
+    height: 0;
+    overflow: hidden;
+    transition: height 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    width: 100%;
+  }
+  .sound-pill.on .vol-wrap { height: 18px; }
+  input[type="range"].vol {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 90%;
+    height: 2px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 2px;
+    outline: none;
+  }
+  input[type="range"].vol::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: rgba(200, 215, 240, 0.8);
+    cursor: pointer;
+  }
+  input[type="range"].vol::-moz-range-thumb {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: rgba(200, 215, 240, 0.8);
+    cursor: pointer;
+    border: none;
+  }
+
+  /* ============================================
+   *  底部区域 —— 全宽自适应布局（自然高度，不撑爆）
+   * ============================================ */
+  .bottom-bar {
+    position: fixed;
+    /* 整体抬高：距底部留出呼吸空间，而不是贴死屏幕底边 */
+    bottom: var(--bar-raise);
+    left: 0;
+    right: 0;
+    width: 100%;
+    /* 自然高度：由内部信息行 + 进度线 + 像素带内容共同撑开 */
+    height: auto;
+    z-index: 10;
+    transition: opacity 0.6s ease;
+  }
+  body.focusing .bottom-bar:not(:hover) { opacity: 0.35; }
+  body.focusing .bottom-bar:hover { opacity: 1; }
+
+  .bottom-inner {
+    width: 100%;
+    padding: 10px 40px 14px; /* 左右 40px 安全呼吸内边距 */
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .bar-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+  .bar-top .left-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex-shrink: 1;
+    overflow: hidden;
+  }
+  .bar-top .right-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .progress-line {
+    height: 2px;
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 2px;
+    overflow: hidden;
+    position: relative;
+    width: 100%;
+    flex-shrink: 0;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, rgba(140, 175, 230, 0.6), rgba(180, 200, 240, 0.9));
+    border-radius: 2px;
+    transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+  }
+  .progress-fill::after {
+    content: '';
+    position: absolute;
+    top: 0; right: 0;
+    width: 20px; height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4));
+    animation: flow 3s linear infinite;
+  }
+  @keyframes flow {
+    0% { transform: translateX(-100%); opacity: 0; }
+    50% { opacity: 1; }
+    100% { transform: translateX(500%); opacity: 0; }
+  }
+
+  /* 底部下方：像素带铺满 + 右侧按钮正常流式排列 */
+  .bar-bottom {
+    display: flex;
+    align-items: center;
+    gap: 12px; /* 像素带与 #btnLightToday 之间的正常间距 */
+    flex-shrink: 0;
+  }
+  .pixel-wrap {
+    flex: 1 1 auto;
+    min-width: 0;
+    /* 高度由内部网格按正方形格子自然撑开，不写死高度 */
+  }
+  .pixel-grid {
+    display: grid;
+    /* 响应式列数：按容器宽度自动排列，宽屏约 4~5 行、窄屏自动增多行数 */
+    grid-template-columns: repeat(auto-fill, minmax(var(--cell-min), 1fr));
+    gap: var(--grid-gap);
+    width: 100%; /* 横向铺满 .pixel-wrap，左右与上方进度条对齐 */
+  }
+  /* 窄窗口下调小最小边长，保证格子仍铺满且不过大 */
+  @media (max-width: 720px) {
+    :root { --cell-min: 6px; --grid-gap: 2px; }
+  }
+  @media (max-width: 480px) {
+    :root { --cell-min: 5px; --grid-gap: 2px; }
+  }
+
+  /* 像素格子 —— 分层 */
+  .pixel-cell {
+    border-radius: 1.5px;
+    cursor: pointer;
+    transition: transform 0.25s ease, background-color 0.3s ease, box-shadow 0.3s ease;
+    position: relative;
+    /* 严格正方形：宽度填满网格轨道，高度由 aspect-ratio 推导，绝不拉伸变形 */
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    /* 默认：未来未到 —— 极低透明度暗淡 */
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.03);
+  }
+  /* 已过去的日子：明显更亮 */
+  .pixel-cell.past {
+    background: rgba(255, 255, 255, 0.22);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  /* 今天：高亮呼吸脉冲 */
+  .pixel-cell.today {
+    border: none !important;
+    background: rgba(220, 235, 255, 0.45);
+    box-shadow:
+      0 0 0 1.5px rgba(200, 220, 255, 0.55),
+      0 0 10px rgba(150, 190, 240, 0.55),
+      0 0 20px rgba(120, 160, 220, 0.35);
+    animation: pulse 3s ease-in-out infinite;
+    z-index: 3;
+  }
+  @keyframes pulse {
+    0%, 100% {
+      box-shadow:
+        0 0 0 1.5px rgba(200, 220, 255, 0.45),
+        0 0 8px rgba(150, 190, 240, 0.4),
+        0 0 16px rgba(120, 160, 220, 0.25);
+    }
+    50% {
+      box-shadow:
+        0 0 0 2px rgba(220, 235, 255, 0.75),
+        0 0 14px rgba(170, 200, 250, 0.7),
+        0 0 28px rgba(140, 180, 240, 0.45);
+    }
+  }
+
+  .pixel-cell:hover { transform: scale(1.4); z-index: 5; }
+
+  /* 心情色 —— 果冻发光，比 past 更亮 */
+  .pixel-cell.mood-pink    { background: rgba(235, 145, 175, 0.7); box-shadow: 0 0 8px rgba(235, 145, 175, 0.35); border-color: rgba(245, 165, 195, 0.25); }
+  .pixel-cell.mood-blue    { background: rgba(130, 160, 220, 0.7); box-shadow: 0 0 8px rgba(130, 160, 220, 0.35); border-color: rgba(150,180,230,0.25); }
+  .pixel-cell.mood-amber   { background: rgba(220, 180, 110, 0.7); box-shadow: 0 0 8px rgba(220, 180, 110, 0.35); border-color: rgba(240,200,130,0.25); }
+  .pixel-cell.mood-green   { background: rgba(130, 190, 150, 0.7); box-shadow: 0 0 8px rgba(130, 190, 150, 0.35); border-color: rgba(150,210,170,0.25); }
+  .pixel-cell.mood-purple  { background: rgba(170, 140, 210, 0.7); box-shadow: 0 0 8px rgba(170, 140, 210, 0.35); border-color: rgba(190,160,230,0.25); }
+  .pixel-cell.mood-stone   { background: rgba(170, 175, 185, 0.62); box-shadow: 0 0 8px rgba(170, 175, 185, 0.3); border-color: rgba(190,195,205,0.2); }
+
+  /* Tooltip */
+  .pixel-cell .tip {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(calc(-50% + var(--tip-shift, 0px))) translateY(4px);
+    background: rgba(20, 24, 32, 0.95);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    backdrop-filter: blur(12px);
+    padding: 5px 9px;
+    border-radius: 6px;
+    font-size: 10px;
+    color: rgba(255, 255, 255, 0.8);
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: all 0.2s ease;
+    z-index: 20;
+  }
+  .pixel-cell:hover .tip {
+    opacity: 1;
+    transform: translateX(calc(-50% + var(--tip-shift, 0px))) translateY(0);
+  }
+
+  /* 心情气泡 */
+  .mood-popover {
+    position: fixed;
+    z-index: 30;
+    background: rgba(20, 24, 32, 0.96);
+    backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 14px;
+    padding: 16px 18px;
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    pointer-events: none;
+  }
+  .mood-popover.show {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+  }
+  .mood-color {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    cursor: pointer;
+    transition: all 0.25s ease;
+  }
+  .mood-color:hover { transform: scale(1.15); }
+  .mood-color.selected {
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25), 0 0 14px rgba(255,255,255,0.1);
+  }
+
+  /* 设置面板 */
+  .settings-panel {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -48%);
+    z-index: 40;
+    background: rgba(15, 18, 26, 0.97);
+    backdrop-filter: blur(24px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 18px;
+    padding: 28px;
+    width: 340px;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .settings-panel.show {
+    opacity: 1;
+    transform: translate(-50%, -50%);
+    pointer-events: auto;
+  }
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.5);
+    z-index: 35;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+  }
+  .overlay.show { opacity: 1; pointer-events: auto; }
+
+  .fade-in {
+    animation: fadeIn 0.8s ease both;
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .timer-input {
+    background: transparent;
+    border: none;
+    outline: none;
+    color: inherit;
+    font: inherit;
+    width: 100%;
+    text-align: center;
+  }
+
+  .mood-note-input {
+    width: 100%;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+    padding: 8px 12px;
+    color: rgba(255,255,255,0.85);
+    font-size: 12px;
+    font-family: inherit;
+    outline: none;
+    transition: border 0.2s ease;
+  }
+  .mood-note-input:focus {
+    border-color: rgba(150,180,230,0.3);
+  }
+
+  .label-text {
+    font-size: 11px;
+    font-weight: 300;
+    color: rgba(255, 255, 255, 0.38);
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+  .value-text {
+    font-size: 11px;
+    font-weight: 300;
+    color: rgba(255, 255, 255, 0.72);
+    font-family: 'JetBrains Mono', monospace;
+    white-space: nowrap;
+  }
+  .mute-btn.muted {
+    color: rgba(240, 150, 120, 0.75);
+  }
+
+  @media (max-height: 700px) {
+    .phase-title { font-size: 1.15rem; }
+    /* 短视口下仅缩小标题；底部模块高度由内容自然撑开，不再用 vh 覆盖 */
+  }
+</style>
+</head>
+<body>
+
+<!-- 动态场景层（最底层） -->
+<div class="scene-halo"><div class="cafe-bokeh"></div></div>
+<canvas class="scene-canvas" id="sceneCanvas"></canvas>
+
+<!-- 主视觉区 -->
+<main class="relative z-10 h-screen w-full flex flex-col items-center justify-center fade-in">
+
+  <!-- 顶部状态标题：作为 main 内第一个普通子元素，自然排在胶囊按钮上方，避免绝对定位重叠 -->
+  <div class="phase-title mb-6" id="phaseTitle">专 注</div>
+
+  <!-- 阶段胶囊切换 -->
+  <div class="flex items-center gap-2 mb-10">
+    <button class="phase-pill active" data-phase="focus">专注 25:00</button>
+    <button class="phase-pill" data-phase="short">短休 05:00</button>
+    <button class="phase-pill" data-phase="long">长休 15:00</button>
+  </div>
+
+  <!-- 倒计时显示 -->
+  <div class="timer-display tabular" id="timerDisplay" title="双击编辑分钟">25:00</div>
+
+  <!-- 控制按钮 -->
+  <div class="flex items-center gap-6 mt-10">
+    <button class="btn-icon" id="btnReset" title="重置">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+    </button>
+
+    <button class="btn-primary" id="btnToggle" title="开始/暂停">
+      <svg id="iconPlay" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+      <svg id="iconPause" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" style="display:none"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+    </button>
+
+    <button class="btn-icon" id="btnSettings" title="设置">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </button>
+  </div>
+
+  <!-- 环境音混音台 -->
+  <div class="flex items-end gap-4 mt-12">
+    <div class="sound-pill" data-sound="rain">
+      <span>🌧️ 雨声</span>
+      <div class="vol-wrap"><input type="range" class="vol" min="0" max="100" value="60"></div>
+    </div>
+    <div class="sound-pill" data-sound="fire">
+      <span>🔥 篝火</span>
+      <div class="vol-wrap"><input type="range" class="vol" min="0" max="100" value="50"></div>
+    </div>
+    <div class="sound-pill" data-sound="cafe">
+      <span>☕ 咖啡馆</span>
+      <div class="vol-wrap"><input type="range" class="vol" min="0" max="100" value="45"></div>
+    </div>
+  </div>
+</main>
+
+<!-- 底部进度与像素带（全宽自适应） -->
+<footer class="bottom-bar" id="bottomBar">
+  <div class="bottom-inner">
+    <!-- 上方：进度信息 + 进度条 + 辅助按钮 -->
+    <div class="bar-top">
+      <div class="left-info">
+        <span class="label-text" id="progressLabel">今年已度过</span>
+        <span class="value-text" id="progressValue">0.00%</span>
+        <span class="label-text tabular" id="progressSub">· 今日专注 0 次</span>
+      </div>
+      <div class="right-actions">
+        <button class="btn-icon mute-btn" id="btnMute" style="width:28px;height:28px" title="静音所有环境音">
+          <svg id="iconMuteOn" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          <svg id="iconMuteOff" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:none"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+        </button>
+        <button class="btn-icon" id="btnLifeSwitch" style="width:28px;height:28px" title="切换 年度 / 人生 进度">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 1v6m0 10v6M4.22 4.22l4.24 4.24m7.08 7.08l4.24 4.24M1 12h6m10 0h6M4.22 19.78l4.24-4.24m7.08-7.08l4.24-4.24"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="progress-line">
+      <div class="progress-fill" id="progressFill" style="width:0%"></div>
+    </div>
+
+    <!-- 下方：像素格铺满 -->
+    <div class="bar-bottom">
+      <div class="pixel-wrap">
+        <div class="pixel-grid" id="pixelGrid"></div>
+      </div>
+      <button class="btn-icon" id="btnLightToday" style="width:28px;height:28px" title="点亮今日心情">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+      </button>
+    </div>
+  </div>
+</footer>
+
+<!-- 设置面板 -->
+<div class="overlay" id="overlay"></div>
+<div class="settings-panel" id="settingsPanel">
+  <h3 class="text-sm font-medium text-white/80 mb-4 tracking-wide">设置</h3>
+
+  <div class="mb-4">
+    <label class="text-[11px] text-white/40 block mb-2 tracking-wide">出生年月（用于计算人生进度）</label>
+    <input type="month" id="birthDate" class="mood-note-input" style="padding:8px 10px">
+  </div>
+
+  <div class="mb-4">
+    <label class="text-[11px] text-white/40 block mb-2 tracking-wide">周期自定义（分钟）</label>
+    <div class="flex gap-2">
+      <div class="flex-1">
+        <div class="text-[10px] text-white/30 mb-1">专注</div>
+        <input type="number" id="customFocus" min="1" max="120" class="mood-note-input tabular" style="padding:6px 10px">
+      </div>
+      <div class="flex-1">
+        <div class="text-[10px] text-white/30 mb-1">短休</div>
+        <input type="number" id="customShort" min="1" max="60" class="mood-note-input tabular" style="padding:6px 10px">
+      </div>
+      <div class="flex-1">
+        <div class="text-[10px] text-white/30 mb-1">长休</div>
+        <input type="number" id="customLong" min="1" max="60" class="mood-note-input tabular" style="padding:6px 10px">
+      </div>
+    </div>
+  </div>
+
+  <div class="flex justify-end gap-2 mt-6">
+    <button class="phase-pill" id="btnResetData">清除所有数据</button>
+    <button class="phase-pill active" id="btnSaveSettings">保存</button>
+  </div>
+</div>
+
+<!-- 心情气泡 -->
+<div class="mood-popover" id="moodPopover">
+  <div class="text-[10px] text-white/40 mb-3 tracking-wide" id="moodDateLabel">—</div>
+  <div class="flex gap-2 mb-3">
+    <div class="mood-color" data-mood="mood-pink"   style="background:rgba(235,145,175,0.6)" title="开心"></div>
+    <div class="mood-color" data-mood="mood-amber"  style="background:rgba(220,180,110,0.55)" title="充实"></div>
+    <div class="mood-color" data-mood="mood-green"  style="background:rgba(130,190,150,0.55)" title="松弛"></div>
+    <div class="mood-color" data-mood="mood-blue"   style="background:rgba(130,160,220,0.55)" title="平静"></div>
+    <div class="mood-color" data-mood="mood-purple" style="background:rgba(170,140,210,0.55)" title="敏感"></div>
+    <div class="mood-color" data-mood="mood-stone"  style="background:rgba(170,175,185,0.5)"  title="平淡"></div>
+  </div>
+  <input type="text" class="mood-note-input" id="moodNote" maxlength="15" placeholder="一句微记（15字内）">
+  <div class="flex justify-end gap-2 mt-3">
+    <button class="phase-pill" id="btnMoodClear">清除</button>
+    <button class="phase-pill active" id="btnMoodSave">保存</button>
+  </div>
+</div>
+
+<script>
+/* =========================================
+ *  静境 · 环境音番茄钟  v2（视觉 + 场景升级）
+ * ========================================= */
+
+// ---------- 存储 ----------
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+
+const state = {
+  phase: 'focus',
+  phaseMins: LS.get('phaseMins', { focus: 25, short: 5, long: 15 }),
+  timeLeft: 25 * 60,
+  running: false,
+  startTime: 0,
+  startSnapshot: 25 * 60,
+  focusCount: LS.get('focusCount', { date: todayStr(), count: 0 }),
+  birthDate: LS.get('birthDate', ''),
+  showLifeProgress: LS.get('showLifeProgress', false),
+  moods: LS.get('moods', {}),
+  volumes: LS.get('volumes', { rain: 60, fire: 50, cafe: 45 }),
+  activeSounds: LS.get('activeSounds', { rain: false, fire: false, cafe: false }),
+  masterMuted: LS.get('masterMuted', false),
+};
+
+function todayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function daysInYear(y) {
+  return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0 ? 366 : 365;
+}
+function dayOfYear(d) {
+  const start = new Date(d.getFullYear(), 0, 0);
+  return Math.floor((d - start) / 86400000);
+}
+
+// ---------- 番茄钟 ----------
+const $timer = document.getElementById('timerDisplay');
+const $phaseTitle = document.getElementById('phaseTitle');
+const $iconPlay = document.getElementById('iconPlay');
+const $iconPause = document.getElementById('iconPause');
+
+function renderTimer() {
+  const m = Math.floor(state.timeLeft / 60);
+  const s = state.timeLeft % 60;
+  $timer.textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  document.title = `${m}:${String(s).padStart(2,'0')} · ${phaseName(state.phase)}`;
+}
+
+function phaseName(p) {
+  return p === 'focus' ? '专注' : p === 'short' ? '短休' : '长休';
+}
+function phaseDisplay(p) {
+  // 「专 注」、「短 休」、「长 休」
+  const n = phaseName(p);
+  return n.split('').join(' ');
+}
+
+function updatePhaseUI() {
+  // 仅更新带 data-phase 的阶段切换按钮，避免误改心情气泡/设置面板里的「清除/保存」
+  document.querySelectorAll('.phase-pill[data-phase]').forEach(btn => {
+    const p = btn.dataset.phase;
+    btn.classList.toggle('active', p === state.phase);
+    const mins = state.phaseMins[p];
+    const label = phaseName(p);
+    btn.textContent = `${label} ${String(Math.floor(mins)).padStart(2,'0')}:00`;
+  });
+  $phaseTitle.textContent = phaseDisplay(state.phase) + (state.running ? '  ·  ' : '');
+}
+
+function setPhase(p) {
+  if (state.running) return;
+  state.phase = p;
+  state.timeLeft = state.phaseMins[p] * 60;
+  updatePhaseUI();
+  renderTimer();
+}
+
+function tick() {
+  if (!state.running) return;
+  const elapsed = Math.floor((Date.now() - state.startTime) / 1000);
+  state.timeLeft = Math.max(0, state.startSnapshot - elapsed);
+  renderTimer();
+  if (state.timeLeft <= 0) finishPhase();
+  requestAnimationFrame(tick);
+}
+
+function toggleRun() {
+  if (state.running) {
+    state.running = false;
+    document.body.classList.remove('focusing');
+    $iconPlay.style.display = '';
+    $iconPause.style.display = 'none';
+  } else {
+    state.running = true;
+    state.startSnapshot = state.timeLeft;
+    state.startTime = Date.now();
+    if (state.phase === 'focus') document.body.classList.add('focusing');
+    $iconPlay.style.display = 'none';
+    $iconPause.style.display = '';
+    ensureAudioCtx();
+    // 如果有环境音已开启，恢复音量（尊重静音开关）
+    Object.entries(state.activeSounds).forEach(([name, on]) => {
+      if (on && !state.masterMuted) { ensureSound(name); setSoundLevel(name, state.volumes[name] / 100); }
+    });
+    tick();
+  }
+  updatePhaseUI();
+}
+
+function resetTimer() {
+  state.running = false;
+  document.body.classList.remove('focusing');
+  state.timeLeft = state.phaseMins[state.phase] * 60;
+  $iconPlay.style.display = '';
+  $iconPause.style.display = 'none';
+  updatePhaseUI();
+  renderTimer();
+}
+
+function finishPhase() {
+  state.running = false;
+  document.body.classList.remove('focusing');
+  playEndTone();
+
+  if (state.phase === 'focus') {
+    const t = todayStr();
+    if (state.focusCount.date !== t) state.focusCount = { date: t, count: 0 };
+    state.focusCount.count++;
+    LS.set('focusCount', state.focusCount);
+    renderBottomBar();
+    state.phase = 'short';
+    state.timeLeft = state.phaseMins.short * 60;
+  } else if (state.phase === 'short') {
+    state.phase = 'focus';
+    state.timeLeft = state.phaseMins.focus * 60;
+  } else {
+    state.phase = 'focus';
+    state.timeLeft = state.phaseMins.focus * 60;
+  }
+  updatePhaseUI();
+  renderTimer();
+  $iconPlay.style.display = '';
+  $iconPause.style.display = 'none';
+}
+
+// ---------- 倒计时直接编辑 ----------
+function bindTimerEditable() {
+  const el = document.getElementById('timerDisplay');
+  if (!el) return;
+  el.addEventListener('dblclick', () => {
+    if (state.running) return;
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'timer-input';
+    input.value = el.textContent;
+    input.style.fontSize = getComputedStyle(el).fontSize;
+    input.style.fontWeight = getComputedStyle(el).fontWeight;
+    input.style.letterSpacing = getComputedStyle(el).letterSpacing;
+    el.replaceWith(input);
+    input.focus();
+    input.select();
+    const commit = () => {
+      const val = input.value.trim();
+      const m = /^(\d{1,2}):(\d{2})$/.exec(val);
+      let secs = 0;
+      if (m) { secs = parseInt(m[1]) * 60 + parseInt(m[2]); }
+      else { const n = parseInt(val); if (!isNaN(n)) secs = n * 60; }
+      secs = Math.max(1, Math.min(60*120, secs));
+      state.timeLeft = secs;
+      state.phaseMins[state.phase] = Math.round(secs / 60);
+      LS.set('phaseMins', state.phaseMins);
+      const newEl = document.createElement('div');
+      newEl.className = 'timer-display tabular';
+      newEl.id = 'timerDisplay';
+      input.replaceWith(newEl);
+      bindTimerEditable();
+      updatePhaseUI();
+      renderTimer();
+    };
+    input.addEventListener('blur', commit);
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter') input.blur();
+      if (e.key === 'Escape') input.blur();
+    });
+  });
+}
+
+// ---------- 结束提示音 ----------
+function playEndTone() {
+  ensureAudioCtx();
+  const ctx = audioCtx;
+  const now = ctx.currentTime;
+  [880, 1175].forEach((freq, i) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0, now + i * 0.25);
+    gain.gain.linearRampToValueAtTime(0.15, now + i * 0.25 + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.25 + 0.4);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(now + i * 0.25);
+    osc.stop(now + i * 0.25 + 0.45);
+  });
+}
+
+// ---------- Web Audio 环境音合成 ----------
+let audioCtx = null;
+function ensureAudioCtx() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    audioCtx = new AC();
+  }
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+function createNoiseBuffer(ctx, type = 'white') {
+  const bufferSize = 2 * ctx.sampleRate;
+  const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < bufferSize; i++) {
+    const white = Math.random() * 2 - 1;
+    if (type === 'white') data[i] = white;
+    else if (type === 'pink') { last = (last + 0.02 * white) / 1.02; data[i] = last * 3.5; }
+    else if (type === 'brown') { last = (last + 0.1 * white) / 1.1; data[i] = last * 3.5; }
+  }
+  return buffer;
+}
+
+const soundNodes = { rain: null, fire: null, cafe: null };
+
+function buildRain() {
+  const ctx = audioCtx;
+  const src = ctx.createBufferSource();
+  src.buffer = createNoiseBuffer(ctx, 'pink');
+  src.loop = true;
+  const lpf = ctx.createBiquadFilter();
+  lpf.type = 'lowpass'; lpf.frequency.value = 2200; lpf.Q.value = 0.7;
+  const hp = ctx.createBiquadFilter();
+  hp.type = 'highpass'; hp.frequency.value = 400;
+  const gain = ctx.createGain(); gain.gain.value = 0;
+  src.connect(hp).connect(lpf).connect(gain).connect(ctx.destination);
+  src.start();
+  return { src, gain };
+}
+
+function buildFire() {
+  const ctx = audioCtx;
+  const src = ctx.createBufferSource();
+  src.buffer = createNoiseBuffer(ctx, 'brown');
+  src.loop = true;
+  const lpf = ctx.createBiquadFilter();
+  lpf.type = 'lowpass'; lpf.frequency.value = 800; lpf.Q.value = 1.2;
+  const baseGain = ctx.createGain(); baseGain.gain.value = 0;
+  src.connect(lpf).connect(baseGain).connect(ctx.destination);
+  src.start();
+  const crackleGain = ctx.createGain(); crackleGain.gain.value = 0;
+  crackleGain.connect(ctx.destination);
+  let stopped = false, timer;
+  function scheduleCrackle() {
+    if (stopped) return;
+    timer = setTimeout(() => {
+      const o = ctx.createOscillator();
+      const og = ctx.createGain();
+      o.type = 'square'; o.frequency.value = 1500 + Math.random() * 2500;
+      og.gain.setValueAtTime(0, ctx.currentTime);
+      og.gain.linearRampToValueAtTime(0.06 + Math.random() * 0.08, ctx.currentTime + 0.005);
+      og.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.05 + Math.random() * 0.08);
+      o.connect(og).connect(crackleGain); o.start();
+      o.stop(ctx.currentTime + 0.15);
+      scheduleCrackle();
+    }, 200 + Math.random() * 600);
+  }
+  scheduleCrackle();
+  return { src, baseGain, crackleGain, stop: () => { stopped = true; clearTimeout(timer); } };
+}
+
+function buildCafe() {
+  const ctx = audioCtx;
+  const src = ctx.createBufferSource();
+  src.buffer = createNoiseBuffer(ctx, 'pink');
+  src.loop = true;
+  const bp = ctx.createBiquadFilter();
+  bp.type = 'bandpass'; bp.frequency.value = 700; bp.Q.value = 0.6;
+  const lfo = ctx.createOscillator();
+  const lfoGain = ctx.createGain();
+  lfo.frequency.value = 0.15; lfoGain.gain.value = 200;
+  lfo.connect(lfoGain).connect(bp.frequency); lfo.start();
+  const gain = ctx.createGain(); gain.gain.value = 0;
+  src.connect(bp).connect(gain).connect(ctx.destination);
+  src.start();
+  return { src, gain, lfo };
+}
+
+function ensureSound(name) {
+  if (!audioCtx) return null;
+  if (soundNodes[name]) return soundNodes[name];
+  if (name === 'rain') soundNodes[name] = buildRain();
+  if (name === 'fire') soundNodes[name] = buildFire();
+  if (name === 'cafe') soundNodes[name] = buildCafe();
+  return soundNodes[name];
+}
+
+function setSoundLevel(name, normalized) {
+  if (state.masterMuted) normalized = 0;
+  const node = soundNodes[name]; if (!node) return;
+  const ctx = audioCtx; const now = ctx.currentTime;
+  if (name === 'rain') { node.gain.gain.cancelScheduledValues(now); node.gain.gain.linearRampToValueAtTime(normalized * 0.35, now + 0.5); }
+  else if (name === 'fire') {
+    node.baseGain.gain.cancelScheduledValues(now); node.crackleGain.gain.cancelScheduledValues(now);
+    node.baseGain.gain.linearRampToValueAtTime(normalized * 0.3, now + 0.5);
+    node.crackleGain.gain.linearRampToValueAtTime(normalized * 0.4, now + 0.5);
+  }
+  else if (name === 'cafe') { node.gain.gain.cancelScheduledValues(now); node.gain.gain.linearRampToValueAtTime(normalized * 0.28, now + 0.5); }
+}
+
+function fadeOutSound(name) {
+  const node = soundNodes[name]; if (!node) return;
+  const ctx = audioCtx; const now = ctx.currentTime;
+  if (name === 'rain') node.gain.gain.linearRampToValueAtTime(0, now + 0.5);
+  else if (name === 'fire') {
+    node.baseGain.gain.linearRampToValueAtTime(0, now + 0.5);
+    node.crackleGain.gain.linearRampToValueAtTime(0, now + 0.5);
+  }
+  else if (name === 'cafe') node.gain.gain.linearRampToValueAtTime(0, now + 0.5);
+}
+
+function applyMuteToAll() {
+  Object.entries(state.activeSounds).forEach(([name, on]) => {
+    if (on && soundNodes[name]) setSoundLevel(name, state.volumes[name] / 100);
+  });
+}
+
+// =========================================
+//  动态场景背景（Canvas + CSS 光晕）
+// =========================================
+const $sceneCanvas = document.getElementById('sceneCanvas');
+const sceneCtx = $sceneCanvas.getContext('2d');
+let DPR = window.devicePixelRatio || 1;
+function resizeCanvas() {
+  DPR = window.devicePixelRatio || 1;
+  $sceneCanvas.width = window.innerWidth * DPR;
+  $sceneCanvas.height = window.innerHeight * DPR;
+  $sceneCanvas.style.width = window.innerWidth + 'px';
+  $sceneCanvas.style.height = window.innerHeight + 'px';
+  sceneCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+// 粒子系统
+const particles = {
+  rain: [],   // { x, y, speed, length, opacity }
+  fire: [],   // { x, y, vx, vy, life, maxLife, size }
+  cafe: []    // { x, y, vx, vy, life, maxLife, size } 暖雾 + 浮动光斑
+};
+
+function updateSceneFlags() {
+  document.body.classList.toggle('scene-rain', state.activeSounds.rain && !state.masterMuted);
+  document.body.classList.toggle('scene-fire',  state.activeSounds.fire  && !state.masterMuted);
+  document.body.classList.toggle('scene-cafe', state.activeSounds.cafe && !state.masterMuted);
+}
+
+function spawnRain() {
+  const W = window.innerWidth, H = window.innerHeight;
+  const density = Math.floor(200 + state.volumes.rain * 2.5);
+  particles.rain.length = density;
+  for (let i = 0; i < density; i++) {
+    particles.rain[i] = {
+      x: Math.random() * W,
+      y: Math.random() * H - H,
+      speed: 7 + Math.random() * 6,
+      length: 12 + Math.random() * 18,
+      opacity: 0.08 + Math.random() * 0.15
+    };
+  }
+}
+
+function spawnFire() {
+  particles.fire.length = 0;
+  const count = 40;
+  for (let i = 0; i < count; i++) {
+    particles.fire.push(createEmber());
+  }
+}
+function createEmber() {
+  const W = window.innerWidth, H = window.innerHeight;
+  return {
+    x: W / 2 + (Math.random() - 0.5) * Math.min(W, 280),
+    y: H + Math.random() * 40,
+    vx: (Math.random() - 0.5) * 0.6,
+    vy: -(0.6 + Math.random() * 1.4),
+    life: 0,
+    maxLife: 140 + Math.random() * 160,
+    size: 1 + Math.random() * 2.4
+  };
+}
+
+function spawnCafe() {
+  particles.cafe.length = 0;
+  // 暖雾颗粒
+  for (let i = 0; i < 50; i++) {
+    particles.cafe.push({
+      kind: 'fog',
+      x: Math.random() * window.innerWidth,
+      y: window.innerHeight + Math.random() * 120,
+      vx: (Math.random() - 0.5) * 0.3,
+      vy: -(0.25 + Math.random() * 0.5),
+      life: 0,
+      maxLife: 260 + Math.random() * 200,
+      size: 40 + Math.random() * 60,
+      opacity: 0.02 + Math.random() * 0.05
+    });
+  }
+  // 浮动小光斑
+  for (let i = 0; i < 6; i++) {
+    particles.cafe.push({
+      kind: 'glow',
+      x: Math.random() * window.innerWidth,
+      y: Math.random() * window.innerHeight * 0.6 + 40,
+      vx: (Math.random() - 0.5) * 0.25,
+      vy: (Math.random() - 0.5) * 0.2,
+      life: 0,
+      maxLife: 400 + Math.random() * 300,
+      size: 60 + Math.random() * 100,
+      opacity: 0.05 + Math.random() * 0.05
+    });
+  }
+}
+
+function drawRain() {
+  const ctx = sceneCtx;
+  const W = window.innerWidth, H = window.innerHeight;
+  const intensity = state.activeSounds.rain && !state.masterMuted ? (state.volumes.rain / 100) : 0;
+  if (intensity <= 0.02) return;
+
+  if (particles.rain.length === 0) spawnRain();
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const p of particles.rain) {
+    p.x += p.speed * 0.35; // 轻微斜向
+    p.y += p.speed;
+    if (p.y > H + 20) {
+      p.y = -20;
+      p.x = Math.random() * W + 80;
+    }
+    // 斜向雨滴（约 15°）
+    const grad = ctx.createLinearGradient(p.x, p.y, p.x - p.length * 0.26, p.y - p.length * 0.96);
+    grad.addColorStop(0, `rgba(180, 210, 240, ${p.opacity * intensity})`);
+    grad.addColorStop(1, 'rgba(180, 210, 240, 0)');
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(p.x - p.length * 0.26, p.y - p.length * 0.96);
+    ctx.stroke();
+  }
+  // 底部涟漪（极淡）
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = `rgba(140, 175, 220, ${0.03 * intensity})`;
+  ctx.fillRect(0, H - 2, W, 2);
+  ctx.restore();
+}
+
+function drawFire() {
+  const ctx = sceneCtx;
+  const W = window.innerWidth, H = window.innerHeight;
+  const intensity = state.activeSounds.fire && !state.masterMuted ? (state.volumes.fire / 100) : 0;
+  if (intensity <= 0.02) return;
+
+  if (particles.fire.length === 0) spawnFire();
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  // 补充新 ember
+  while (particles.fire.filter(e => e.life < e.maxLife).length < 40) {
+    particles.fire.push(createEmber());
+  }
+  for (const p of particles.fire) {
+    p.life++;
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vy += 0.01; // 轻微减速
+    const lifeRatio = p.life / p.maxLife;
+    if (lifeRatio >= 1) { Object.assign(p, createEmber()); continue; }
+    const a = Math.sin(lifeRatio * Math.PI); // 两端淡
+    const color = `rgba(${240 - lifeRatio * 40}, ${160 - lifeRatio * 70}, ${60 - lifeRatio * 40}, ${a * 0.75 * intensity})`;
+    const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size * 3);
+    glow.addColorStop(0, color);
+    glow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size * 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawCafe() {
+  const ctx = sceneCtx;
+  const W = window.innerWidth, H = window.innerHeight;
+  const intensity = state.activeSounds.cafe && !state.masterMuted ? (state.volumes.cafe / 100) : 0;
+  if (intensity <= 0.02) return;
+
+  if (particles.cafe.length === 0) spawnCafe();
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const p of particles.cafe) {
+    p.life++;
+    p.x += p.vx;
+    p.y += p.vy;
+    const lifeRatio = p.life / p.maxLife;
+    if (lifeRatio >= 1) {
+      // 重生
+      if (p.kind === 'fog') {
+        p.x = Math.random() * W;
+        p.y = H + Math.random() * 120;
+      } else {
+        p.x = Math.random() * W;
+        p.y = Math.random() * H * 0.6 + 40;
+      }
+      p.life = 0; continue;
+    }
+    const fade = Math.sin(lifeRatio * Math.PI);
+    const alpha = p.opacity * fade * intensity;
+    if (p.kind === 'fog') {
+      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size);
+      g.addColorStop(0, `rgba(230, 195, 150, ${alpha})`);
+      g.addColorStop(1, 'rgba(230, 195, 150, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size);
+      g.addColorStop(0, `rgba(245, 210, 165, ${alpha * 0.7})`);
+      g.addColorStop(0.4, `rgba(220, 180, 130, ${alpha * 0.3})`);
+      g.addColorStop(1, 'rgba(220, 180, 130, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+function drawSceneBackground() {
+  sceneCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+  drawRain();
+  drawFire();
+  drawCafe();
+  requestAnimationFrame(drawSceneBackground);
+}
+
+// =========================================
+//  底部进度条 & 像素格
+// =========================================
+const $progressLabel = document.getElementById('progressLabel');
+const $progressValue = document.getElementById('progressValue');
+const $progressSub = document.getElementById('progressSub');
+const $progressFill = document.getElementById('progressFill');
+const $pixelGrid = document.getElementById('pixelGrid');
+
+function calcYearProgress() {
+  const now = new Date();
+  const start = new Date(now.getFullYear(), 0, 1);
+  const end = new Date(now.getFullYear() + 1, 0, 1);
+  return { label: '今年已度过', pct: (now - start) / (end - start) * 100 };
+}
+function calcLifeProgress() {
+  if (!state.birthDate) return null;
+  const birth = new Date(state.birthDate);
+  if (isNaN(birth.getTime())) return null;
+  const end = new Date(birth.getFullYear() + 80, birth.getMonth(), birth.getDate());
+  const now = new Date();
+  const p = Math.min(100, Math.max(0, (now - birth) / (end - birth) * 100));
+  return { label: '人生已度过', pct: p };
+}
+
+function renderBottomBar() {
+  let info;
+  if (state.showLifeProgress) {
+    info = calcLifeProgress();
+    if (!info) { info = calcYearProgress(); state.showLifeProgress = false; }
+  } else {
+    info = calcYearProgress();
+  }
+  $progressLabel.textContent = info.label;
+  $progressValue.textContent = info.pct.toFixed(2) + '%';
+  const t = todayStr();
+  if (state.focusCount.date !== t) state.focusCount = { date: t, count: 0 };
+  $progressSub.textContent = `· 今日专注 ${state.focusCount.count} 次`;
+  $progressFill.style.width = Math.min(100, info.pct) + '%';
+}
+
+/* 统一的情绪中文名称映射表（历史 mood-* 类名保持兼容） */
+const MOOD_NAMES = {
+  'mood-pink': '开心',
+  'mood-amber': '充实',
+  'mood-green': '松弛',
+  'mood-blue': '平静',
+  'mood-purple': '敏感',
+  'mood-stone': '平淡',
+};
+
+function renderPixelGrid() {
+  $pixelGrid.innerHTML = '';
+  const now = new Date();
+  const y = now.getFullYear();
+  const totalDays = daysInYear(y);
+  const doy = dayOfYear(now);
+
+  for (let i = 1; i <= totalDays; i++) {
+    const d = new Date(y, 0, i);
+    const cell = document.createElement('div');
+    cell.className = 'pixel-cell';
+    const dateKey = `${y}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    cell.dataset.date = dateKey;
+
+    // 时间分层
+    if (i < doy) cell.classList.add('past');
+    else if (i === doy) cell.classList.add('today');
+    // i > doy 保持默认（未来暗淡）
+
+    // 心情色覆盖
+    const mood = state.moods[dateKey];
+    if (mood && mood.mood) {
+      cell.classList.add(mood.mood);
+      // 心情色优先级高于 past 基础色（让心情格更鲜明）
+      cell.classList.remove('past');
+    }
+
+    const tip = document.createElement('div');
+    tip.className = 'tip';
+    const label = `${d.getMonth()+1}月${d.getDate()}日`;
+    // 日期 · 情绪名称（若有）· 微记（若有），用 · 拼接
+    const tipParts = [label];
+    if (mood && mood.mood && MOOD_NAMES[mood.mood]) tipParts.push(MOOD_NAMES[mood.mood]);
+    if (mood && mood.note) tipParts.push(mood.note);
+    tip.textContent = tipParts.join(' · ');
+    cell.appendChild(tip);
+
+    // 防止左右边缘 Tooltip 溢出：进入时基于格子中心与 tip 宽度推导偏移，避免回流/过渡干扰
+    cell.addEventListener('mouseenter', () => {
+      const cellRect = cell.getBoundingClientRect();
+      const tipW = tip.offsetWidth;
+      const pad = 8;
+      // tip 默认相对格子居中，先算其自然 left，再夹到屏幕左右边界内
+      const naturalLeft = cellRect.left + cellRect.width / 2 - tipW / 2;
+      let desiredLeft = naturalLeft;
+      if (naturalLeft < pad) desiredLeft = pad;
+      else if (naturalLeft + tipW > window.innerWidth - pad) desiredLeft = window.innerWidth - pad - tipW;
+      tip.style.setProperty('--tip-shift', (desiredLeft - naturalLeft) + 'px');
+    });
+
+    cell.addEventListener('click', e => openMoodPopover(e, dateKey));
+    $pixelGrid.appendChild(cell);
+  }
+}
+
+// ---------- 心情气泡 ----------
+const $moodPopover = document.getElementById('moodPopover');
+const $moodDateLabel = document.getElementById('moodDateLabel');
+const $moodNote = document.getElementById('moodNote');
+let currentMoodDate = null;
+let currentSelectedMood = null;
+
+// 弹窗顶部标签：有情绪显示情绪中文名，否则显示默认引导文案
+function moodLabelText(mood) {
+  return `${currentMoodDate} · ${mood && MOOD_NAMES[mood] ? MOOD_NAMES[mood] : '记录今日心情'}`;
+}
+
+function openMoodPopover(e, dateKey) {
+  e.stopPropagation();
+  currentMoodDate = dateKey;
+  const existing = state.moods[dateKey] || {};
+  currentSelectedMood = existing.mood || null;
+  $moodNote.value = existing.note || '';
+  document.querySelectorAll('.mood-color').forEach(c => {
+    c.classList.toggle('selected', c.dataset.mood === currentSelectedMood);
+  });
+  $moodDateLabel.textContent = moodLabelText(currentSelectedMood);
+
+  // 先显示以便测量真实尺寸（opacity:0 仍占据布局，offsetWidth/Height 有效；transform 不影响布局尺寸）
+  $moodPopover.classList.add('show');
+  const rect = e.currentTarget.getBoundingClientRect();
+  const popW = $moodPopover.offsetWidth || 220;
+  const popH = $moodPopover.offsetHeight || 190;
+  const margin = 12;
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+
+  // 水平：相对被点击方块居中，再夹到屏幕左右边界内
+  let left = rect.left + rect.width / 2 - popW / 2;
+  left = Math.max(margin, Math.min(left, vw - popW - margin));
+
+  // 垂直：默认定位在方块正上方（用弹窗真实高度，而非硬编码 16px）
+  let top = rect.top - popH - 12;
+  // 上方空间不足（会顶出屏幕顶部）时，翻转到方块下方
+  if (top < margin) top = rect.bottom + 12;
+  // 底部兜底：弹窗底部永远不超出 innerHeight - margin，同时保证 top >= margin
+  const maxTop = vh - popH - margin;
+  top = Math.max(margin, Math.min(top, maxTop));
+
+  $moodPopover.style.left = left + 'px';
+  $moodPopover.style.top = top + 'px';
+}
+function closeMoodPopover() { $moodPopover.classList.remove('show'); }
+
+document.querySelectorAll('.mood-color').forEach(c => {
+  // 悬停实时预览：顶部标签联动显示该情绪名称
+  c.addEventListener('mouseenter', () => {
+    $moodDateLabel.textContent = moodLabelText(c.dataset.mood);
+  });
+  c.addEventListener('mouseleave', () => {
+    $moodDateLabel.textContent = moodLabelText(currentSelectedMood);
+  });
+  c.addEventListener('click', () => {
+    currentSelectedMood = c.dataset.mood;
+    document.querySelectorAll('.mood-color').forEach(x => x.classList.toggle('selected', x === c));
+    $moodDateLabel.textContent = moodLabelText(currentSelectedMood);
+    // 实时生效：颜色 + 当前输入框里的微记一并保存，避免先打字后选色导致文字丢失
+    if (currentMoodDate) {
+      const note = $moodNote.value.trim().slice(0, 15);
+      state.moods[currentMoodDate] = { mood: currentSelectedMood, note };
+      LS.set('moods', state.moods);
+      renderPixelGrid();
+    }
+  });
+});
+
+// 统一保存：颜色或微记任一非空则完整保存；两者皆空才删除（不写空对象）
+function commitMoodAndClose() {
+  if (!currentMoodDate) return closeMoodPopover();
+  const note = $moodNote.value.trim().slice(0, 15);
+  if (currentSelectedMood || note) {
+    state.moods[currentMoodDate] = { mood: currentSelectedMood || '', note };
+  } else {
+    delete state.moods[currentMoodDate];
+  }
+  LS.set('moods', state.moods);
+  renderPixelGrid();
+  closeMoodPopover();
+}
+document.getElementById('btnMoodSave').addEventListener('click', commitMoodAndClose);
+
+// 回车快捷保存（!isComposing 兼容中文输入法组词态，避免上屏时误触发）
+$moodNote.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.isComposing) {
+    e.preventDefault();
+    commitMoodAndClose();
+  }
+});
+
+document.getElementById('btnMoodClear').addEventListener('click', () => {
+  if (!currentMoodDate) return closeMoodPopover();
+  delete state.moods[currentMoodDate];
+  LS.set('moods', state.moods);
+  renderPixelGrid();
+  closeMoodPopover();
+});
+
+document.addEventListener('click', e => {
+  if (!$moodPopover.contains(e.target) && !e.target.closest('.pixel-cell')) closeMoodPopover();
+});
+
+// ---------- 设置面板 ----------
+const $settings = document.getElementById('settingsPanel');
+const $overlay = document.getElementById('overlay');
+const $birth = document.getElementById('birthDate');
+const $cFocus = document.getElementById('customFocus');
+const $cShort = document.getElementById('customShort');
+const $cLong = document.getElementById('customLong');
+
+function openSettings() {
+  $birth.value = state.birthDate;
+  $cFocus.value = state.phaseMins.focus;
+  $cShort.value = state.phaseMins.short;
+  $cLong.value = state.phaseMins.long;
+  $settings.classList.add('show');
+  $overlay.classList.add('show');
+}
+function closeSettings() { $settings.classList.remove('show'); $overlay.classList.remove('show'); }
+function saveSettings() {
+  state.birthDate = $birth.value;
+  LS.set('birthDate', state.birthDate);
+  state.phaseMins.focus = Math.max(1, parseInt($cFocus.value) || 25);
+  state.phaseMins.short = Math.max(1, parseInt($cShort.value) || 5);
+  state.phaseMins.long = Math.max(1, parseInt($cLong.value) || 15);
+  LS.set('phaseMins', state.phaseMins);
+  if (!state.running) {
+    state.timeLeft = state.phaseMins[state.phase] * 60;
+    renderTimer();
+  }
+  updatePhaseUI();
+  renderBottomBar();
+  closeSettings();
+}
+
+document.getElementById('btnSettings').addEventListener('click', openSettings);
+$overlay.addEventListener('click', closeSettings);
+document.getElementById('btnSaveSettings').addEventListener('click', saveSettings);
+document.getElementById('btnResetData').addEventListener('click', () => {
+  if (confirm('确定要清除所有本地数据吗？')) { localStorage.clear(); location.reload(); }
+});
+
+// ---------- 静音按钮 ----------
+const $btnMute = document.getElementById('btnMute');
+const $iconMuteOn = document.getElementById('iconMuteOn');
+const $iconMuteOff = document.getElementById('iconMuteOff');
+function renderMuteBtn() {
+  if (state.masterMuted) {
+    $btnMute.classList.add('muted');
+    $iconMuteOn.style.display = 'none';
+    $iconMuteOff.style.display = '';
+  } else {
+    $btnMute.classList.remove('muted');
+    $iconMuteOn.style.display = '';
+    $iconMuteOff.style.display = 'none';
+  }
+}
+$btnMute.addEventListener('click', () => {
+  state.masterMuted = !state.masterMuted;
+  LS.set('masterMuted', state.masterMuted);
+  applyMuteToAll();
+  updateSceneFlags();
+  renderMuteBtn();
+});
+
+// ---------- 事件绑定 ----------
+document.querySelectorAll('.phase-pill[data-phase]').forEach(btn => {
+  btn.addEventListener('click', () => setPhase(btn.dataset.phase));
+});
+document.getElementById('btnToggle').addEventListener('click', toggleRun);
+document.getElementById('btnReset').addEventListener('click', resetTimer);
+
+document.getElementById('btnLifeSwitch').addEventListener('click', () => {
+  if (!state.birthDate) { openSettings(); return; }
+  state.showLifeProgress = !state.showLifeProgress;
+  LS.set('showLifeProgress', state.showLifeProgress);
+  renderBottomBar();
+});
+document.getElementById('btnLightToday').addEventListener('click', () => {
+  const today = new Date();
+  const d = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+  const cell = document.querySelector(`.pixel-cell[data-date="${d}"]`);
+  if (cell) cell.click();
+});
+
+// 环境音开关 + 场景联动
+document.querySelectorAll('.sound-pill').forEach(pill => {
+  const name = pill.dataset.sound;
+  const volInput = pill.querySelector('.vol');
+  volInput.value = state.volumes[name];
+  if (state.activeSounds[name]) pill.classList.add('on');
+
+  pill.addEventListener('click', () => {
+    ensureAudioCtx();
+    pill.classList.toggle('on');
+    const isOn = pill.classList.contains('on');
+    state.activeSounds[name] = isOn;
+    LS.set('activeSounds', state.activeSounds);
+
+    if (isOn) { ensureSound(name); setSoundLevel(name, state.volumes[name] / 100); }
+    else fadeOutSound(name);
+    updateSceneFlags();
+  });
+
+  volInput.addEventListener('input', () => {
+    state.volumes[name] = parseInt(volInput.value);
+    LS.set('volumes', state.volumes);
+    if (pill.classList.contains('on')) { ensureSound(name); setSoundLevel(name, state.volumes[name] / 100); }
+  });
+});
+
+// ---------- 启动 ----------
+bindTimerEditable();
+updatePhaseUI();
+renderTimer();
+renderBottomBar();
+renderPixelGrid();
+renderMuteBtn();
+updateSceneFlags();
+drawSceneBackground();
+
+// 每分钟刷新
+setInterval(renderBottomBar, 30000);
+
+// 跨日自动更新像素分层（每 30 秒检查一次 doy 是否变了）
+let lastDoy = dayOfYear(new Date());
+setInterval(() => {
+  const cur = dayOfYear(new Date());
+  if (cur !== lastDoy) { lastDoy = cur; renderPixelGrid(); renderBottomBar(); }
+}, 30000);
+
+</script>
+</body>
+</html>
