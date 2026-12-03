@@ -61,12 +61,12 @@
     mix-blend-mode: screen;
   }
 
-  /* 雨：深蓝青冷调 */
+  /* 雨：深蓝青冷调（增强雨夜窗边氛围，透明度约 0.2~0.25） */
   body.scene-rain .scene-halo::before {
     opacity: 1;
     background:
-      radial-gradient(ellipse at 50% 30%, rgba(70, 110, 170, 0.14) 0%, transparent 60%),
-      linear-gradient(180deg, rgba(40, 70, 120, 0.08) 0%, rgba(15, 25, 50, 0.02) 100%);
+      radial-gradient(ellipse at 50% 30%, rgba(70, 110, 170, 0.22) 0%, transparent 60%),
+      linear-gradient(180deg, rgba(40, 70, 120, 0.14) 0%, rgba(15, 25, 50, 0.05) 100%);
   }
 
   /* 篝火：底部琥珀火光 */
@@ -80,15 +80,15 @@
     50% { opacity: 0.75; transform: scaleY(1.05); }
   }
 
-  /* 咖啡馆：暖棕焦外散景 */
+  /* 咖啡馆：暖棕焦外散景（环境光晕，主光斑由 Canvas 粒子绘制） */
   body.scene-cafe .scene-halo .cafe-bokeh {
     opacity: 1;
     background:
-      radial-gradient(80px 80px at 18% 28%, rgba(220, 180, 130, 0.12), transparent 70%),
-      radial-gradient(120px 120px at 82% 35%, rgba(200, 150, 100, 0.10), transparent 70%),
-      radial-gradient(90px 90px at 40% 72%, rgba(230, 190, 140, 0.09), transparent 70%),
-      radial-gradient(160px 160px at 70% 80%, rgba(180, 130, 80, 0.08), transparent 70%),
-      radial-gradient(60px 60px at 10% 85%, rgba(210, 160, 110, 0.10), transparent 70%);
+      radial-gradient(80px 80px at 18% 28%, rgba(220, 180, 130, 0.18), transparent 70%),
+      radial-gradient(120px 120px at 82% 35%, rgba(200, 150, 100, 0.16), transparent 70%),
+      radial-gradient(90px 90px at 40% 72%, rgba(230, 190, 140, 0.15), transparent 70%),
+      radial-gradient(160px 160px at 70% 80%, rgba(180, 130, 80, 0.13), transparent 70%),
+      radial-gradient(60px 60px at 10% 85%, rgba(210, 160, 110, 0.16), transparent 70%);
     animation: bokehFloat 14s ease-in-out infinite alternate;
   }
   @keyframes bokehFloat {
@@ -231,6 +231,57 @@
     color: rgba(255, 255, 255, 0.85);
     background: rgba(255, 255, 255, 0.06);
   }
+
+  /* 「今日心情」星芒小胶囊：替代易被误认为 Loading 的放射线图标 */
+  .mood-capsule {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 13px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.03);
+    backdrop-filter: blur(20px);
+    color: rgba(255, 255, 255, 0.62);
+    font-size: 11px;
+    font-weight: 300;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .mood-capsule:hover {
+    color: rgba(255, 255, 255, 0.92);
+    border-color: rgba(235, 145, 175, 0.32);
+    background: rgba(255, 255, 255, 0.06);
+    box-shadow: 0 0 16px rgba(235, 145, 175, 0.14);
+  }
+  .mood-capsule-star {
+    color: rgba(235, 165, 195, 0.9);
+    font-size: 12px;
+    line-height: 1;
+  }
+  /* 今日已记录且选了情绪色：透出对应情绪色的微光边框与淡色背景（颜色由 --mood-rgb 注入） */
+  .mood-capsule.recorded {
+    color: rgba(255, 255, 255, 0.92);
+    border-color: rgba(var(--mood-rgb), 0.5);
+    background: rgba(var(--mood-rgb), 0.14);
+    box-shadow: 0 0 16px rgba(var(--mood-rgb), 0.26);
+  }
+  .mood-capsule.recorded .mood-capsule-star { color: rgba(var(--mood-rgb), 1); }
+  .mood-capsule.recorded:hover {
+    border-color: rgba(var(--mood-rgb), 0.65);
+    background: rgba(var(--mood-rgb), 0.2);
+    box-shadow: 0 0 18px rgba(var(--mood-rgb), 0.34);
+  }
+  /* 今日只写了微记、未选颜色：中性弱高亮 */
+  .mood-capsule.noted {
+    color: rgba(255, 255, 255, 0.85);
+    border-color: rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.06);
+  }
+  .mood-capsule.noted .mood-capsule-star { color: rgba(255, 255, 255, 0.7); }
 
   /* 环境音胶囊 */
   .sound-pill {
@@ -551,8 +602,16 @@
     outline: none;
     color: inherit;
     font: inherit;
-    width: 100%;
+    padding: 0;
+    line-height: 1;
     text-align: center;
+    caret-color: rgba(255, 255, 255, 0.7);
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .timer-input::selection {
+    background: rgba(255, 255, 255, 0.18);
+    color: #fff;
   }
 
   .mood-note-input {
@@ -665,9 +724,6 @@
           <svg id="iconMuteOn" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
           <svg id="iconMuteOff" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:none"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
         </button>
-        <button class="btn-icon" id="btnLifeSwitch" style="width:28px;height:28px" title="切换 年度 / 人生 进度">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 1v6m0 10v6M4.22 4.22l4.24 4.24m7.08 7.08l4.24 4.24M1 12h6m10 0h6M4.22 19.78l4.24-4.24m7.08-7.08l4.24-4.24"/></svg>
-        </button>
       </div>
     </div>
 
@@ -680,8 +736,8 @@
       <div class="pixel-wrap">
         <div class="pixel-grid" id="pixelGrid"></div>
       </div>
-      <button class="btn-icon" id="btnLightToday" style="width:28px;height:28px" title="点亮今日心情">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+      <button class="mood-capsule" id="btnLightToday" title="记录今日心情">
+        <span class="mood-capsule-star">✦</span><span class="mood-capsule-label">记录今日心情</span>
       </button>
     </div>
   </div>
@@ -691,11 +747,6 @@
 <div class="overlay" id="overlay"></div>
 <div class="settings-panel" id="settingsPanel">
   <h3 class="text-sm font-medium text-white/80 mb-4 tracking-wide">设置</h3>
-
-  <div class="mb-4">
-    <label class="text-[11px] text-white/40 block mb-2 tracking-wide">出生年月（用于计算人生进度）</label>
-    <input type="month" id="birthDate" class="mood-note-input" style="padding:8px 10px">
-  </div>
 
   <div class="mb-4">
     <label class="text-[11px] text-white/40 block mb-2 tracking-wide">周期自定义（分钟）</label>
@@ -750,21 +801,41 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 };
 
+// 各阶段时长统一按「秒」精确存储，默认 专注25:00 / 短休05:00 / 长休15:00
+const DEFAULT_PHASE_SECS = { focus: 1500, short: 300, long: 900 };
+function loadPhaseSecs() {
+  // 优先读取新的 phaseSecs（秒）
+  const secs = LS.get('phaseSecs', null);
+  if (secs && typeof secs === 'object') return { ...DEFAULT_PHASE_SECS, ...secs };
+  // 兼容旧的 phaseMins（整数分钟）本地存储，自动 ×60 转换
+  const oldMins = LS.get('phaseMins', null);
+  if (oldMins && typeof oldMins === 'object') {
+    return {
+      focus: (oldMins.focus ?? 25) * 60,
+      short: (oldMins.short ?? 5) * 60,
+      long: (oldMins.long ?? 15) * 60,
+    };
+  }
+  return { ...DEFAULT_PHASE_SECS };
+}
+
 const state = {
   phase: 'focus',
-  phaseMins: LS.get('phaseMins', { focus: 25, short: 5, long: 15 }),
-  timeLeft: 25 * 60,
+  phaseSecs: loadPhaseSecs(),
+  timeLeft: 0,
   running: false,
   startTime: 0,
-  startSnapshot: 25 * 60,
+  startSnapshot: 0,
   focusCount: LS.get('focusCount', { date: todayStr(), count: 0 }),
-  birthDate: LS.get('birthDate', ''),
-  showLifeProgress: LS.get('showLifeProgress', false),
   moods: LS.get('moods', {}),
   volumes: LS.get('volumes', { rain: 60, fire: 50, cafe: 45 }),
-  activeSounds: LS.get('activeSounds', { rain: false, fire: false, cafe: false }),
+  // 刷新后受浏览器自动播放限制无法直接发声，强制全部关闭，保证音画状态严格一致（仅记忆音量，不记忆开关）
+  activeSounds: { rain: false, fire: false, cafe: false },
   masterMuted: LS.get('masterMuted', false),
 };
+// 初始倒计时与快照均取当前阶段的精确秒数
+state.timeLeft = state.phaseSecs.focus;
+state.startSnapshot = state.phaseSecs.focus;
 
 function todayStr() {
   const d = new Date();
@@ -791,6 +862,13 @@ function renderTimer() {
   document.title = `${m}:${String(s).padStart(2,'0')} · ${phaseName(state.phase)}`;
 }
 
+// 秒数 → MM:SS（如 30 → 00:30，750 → 12:30）
+function formatMMSS(totalSecs) {
+  const m = Math.floor(totalSecs / 60);
+  const s = totalSecs % 60;
+  return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+}
+
 function phaseName(p) {
   return p === 'focus' ? '专注' : p === 'short' ? '短休' : '长休';
 }
@@ -805,9 +883,9 @@ function updatePhaseUI() {
   document.querySelectorAll('.phase-pill[data-phase]').forEach(btn => {
     const p = btn.dataset.phase;
     btn.classList.toggle('active', p === state.phase);
-    const mins = state.phaseMins[p];
     const label = phaseName(p);
-    btn.textContent = `${label} ${String(Math.floor(mins)).padStart(2,'0')}:00`;
+    // 按精确秒数渲染 MM:SS（如 30 秒 → 专注 00:30，而非写死 :00）
+    btn.textContent = `${label} ${formatMMSS(state.phaseSecs[p])}`;
   });
   $phaseTitle.textContent = phaseDisplay(state.phase) + (state.running ? '  ·  ' : '');
 }
@@ -815,7 +893,7 @@ function updatePhaseUI() {
 function setPhase(p) {
   if (state.running) return;
   state.phase = p;
-  state.timeLeft = state.phaseMins[p] * 60;
+  state.timeLeft = state.phaseSecs[p];
   updatePhaseUI();
   renderTimer();
 }
@@ -823,8 +901,12 @@ function setPhase(p) {
 function tick() {
   if (!state.running) return;
   const elapsed = Math.floor((Date.now() - state.startTime) / 1000);
-  state.timeLeft = Math.max(0, state.startSnapshot - elapsed);
-  renderTimer();
+  const next = Math.max(0, state.startSnapshot - elapsed);
+  // 仅当整秒数发生变化时才更新 state 并重绘 DOM/标题，避免 requestAnimationFrame 每帧重复写入
+  if (next !== state.timeLeft) {
+    state.timeLeft = next;
+    renderTimer();
+  }
   if (state.timeLeft <= 0) finishPhase();
   requestAnimationFrame(tick);
 }
@@ -855,7 +937,7 @@ function toggleRun() {
 function resetTimer() {
   state.running = false;
   document.body.classList.remove('focusing');
-  state.timeLeft = state.phaseMins[state.phase] * 60;
+  state.timeLeft = state.phaseSecs[state.phase];
   $iconPlay.style.display = '';
   $iconPause.style.display = 'none';
   updatePhaseUI();
@@ -874,13 +956,13 @@ function finishPhase() {
     LS.set('focusCount', state.focusCount);
     renderBottomBar();
     state.phase = 'short';
-    state.timeLeft = state.phaseMins.short * 60;
+    state.timeLeft = state.phaseSecs.short;
   } else if (state.phase === 'short') {
     state.phase = 'focus';
-    state.timeLeft = state.phaseMins.focus * 60;
+    state.timeLeft = state.phaseSecs.focus;
   } else {
     state.phase = 'focus';
-    state.timeLeft = state.phaseMins.focus * 60;
+    state.timeLeft = state.phaseSecs.focus;
   }
   updatePhaseUI();
   renderTimer();
@@ -888,44 +970,92 @@ function finishPhase() {
   $iconPause.style.display = 'none';
 }
 
-// ---------- 倒计时直接编辑 ----------
+// ---------- 倒计时直接编辑（隐藏原节点 + 临时 input，绝不销毁 #timerDisplay） ----------
+let timerEditing = false;
 function bindTimerEditable() {
-  const el = document.getElementById('timerDisplay');
-  if (!el) return;
-  el.addEventListener('dblclick', () => {
-    if (state.running) return;
+  $timer.addEventListener('dblclick', () => {
+    if (state.running || timerEditing) return;
+    timerEditing = true;
+
+    // 记录修改前的原始秒数，取消时原样恢复
+    const originalSecs = state.timeLeft;
+
     const input = document.createElement('input');
     input.type = 'text';
     input.className = 'timer-input';
-    input.value = el.textContent;
-    input.style.fontSize = getComputedStyle(el).fontSize;
-    input.style.fontWeight = getComputedStyle(el).fontWeight;
-    input.style.letterSpacing = getComputedStyle(el).letterSpacing;
-    el.replaceWith(input);
+    input.value = $timer.textContent;
+    // 继承倒计时字号/字重/字间距，避免编辑瞬间视觉跳动
+    const cs = getComputedStyle($timer);
+    input.style.fontSize = cs.fontSize;
+    input.style.fontWeight = cs.fontWeight;
+    input.style.letterSpacing = cs.letterSpacing;
+    input.style.fontFamily = cs.fontFamily;
+
+    // 先测量原节点尺寸（display:none 后 offsetWidth/Height 会变 0，必须在隐藏前取值）
+    const timerWidth = $timer.offsetWidth;
+    const timerHeight = $timer.offsetHeight;
+    // 隐藏原节点（保留在 DOM 中，全局 $timer 引用不变），在其旁边插入临时输入框
+    $timer.style.display = 'none';
+    $timer.after(input);
+    // 宽高贴合倒计时数字本体（宽度留 25% 余量容纳更长输入），随 flex 居中
+    input.style.width = Math.ceil(timerWidth * 1.25) + 'px';
+    input.style.height = timerHeight + 'px';
+    input.style.maxWidth = '92vw';
     input.focus();
     input.select();
+
+    let finished = false; // 守卫：防止 Enter 触发 blur 导致重复提交
+
+    const cleanup = () => {
+      finished = true;
+      if (input.parentNode) input.remove();
+      $timer.style.display = '';
+      timerEditing = false;
+    };
+
+    // 取消：移除输入框并恢复修改前的原时间（不变成 00:01 / 0 分钟）
+    const cancel = () => {
+      cleanup();
+      state.timeLeft = originalSecs;
+      renderTimer();
+    };
+
     const commit = () => {
+      if (finished) return;
       const val = input.value.trim();
-      const m = /^(\d{1,2}):(\d{2})$/.exec(val);
-      let secs = 0;
-      if (m) { secs = parseInt(m[1]) * 60 + parseInt(m[2]); }
-      else { const n = parseInt(val); if (!isNaN(n)) secs = n * 60; }
-      secs = Math.max(1, Math.min(60*120, secs));
+      let secs = null;
+      // MM:SS：支持 0:30、00:45 以及省略前导零的 :15（分钟位可空，视为 0）
+      const mmss = /^(\d{0,3}):(\d{1,2})$/.exec(val);
+      if (mmss) {
+        const mm = mmss[1] === '' ? 0 : parseInt(mmss[1], 10);
+        const ss = parseInt(mmss[2], 10);
+        if (ss > 59) { cancel(); return; }   // 秒数必须在 0~59 之间，非法则取消恢复
+        secs = mm * 60 + ss;
+      } else if (/^\d+$/.test(val)) {
+        secs = parseInt(val, 10) * 60;       // 纯数字 → 分钟，如 25 → 25:00
+      }
+      // 删空 / 非法字符 → 直接取消恢复
+      if (secs === null || isNaN(secs)) { cancel(); return; }
+      // 有效范围 1 秒 ~ 120 分钟（1~7200 秒）
+      secs = Math.max(1, Math.min(7200, secs));
+      // 按「秒」精确存储，不再 Math.round 成整数分钟，避免重置错乱
       state.timeLeft = secs;
-      state.phaseMins[state.phase] = Math.round(secs / 60);
-      LS.set('phaseMins', state.phaseMins);
-      const newEl = document.createElement('div');
-      newEl.className = 'timer-display tabular';
-      newEl.id = 'timerDisplay';
-      input.replaceWith(newEl);
-      bindTimerEditable();
+      state.phaseSecs[state.phase] = secs;
+      LS.set('phaseSecs', state.phaseSecs);
+      cleanup();
       updatePhaseUI();
       renderTimer();
     };
+
     input.addEventListener('blur', commit);
     input.addEventListener('keydown', e => {
-      if (e.key === 'Enter') input.blur();
-      if (e.key === 'Escape') input.blur();
+      if (e.key === 'Enter' && !e.isComposing) {
+        e.preventDefault();
+        commit();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        cancel();
+      }
     });
   });
 }
@@ -992,50 +1122,211 @@ function buildRain() {
 
 function buildFire() {
   const ctx = audioCtx;
+  const whiteBuf = createNoiseBuffer(ctx, 'white');
+
+  // —— 火焰呼呼声：布朗噪音 → 低通 ~350Hz，配合缓慢 LFO/随机阵风模拟火焰摇曳的暖低频空气流动 ——
   const src = ctx.createBufferSource();
   src.buffer = createNoiseBuffer(ctx, 'brown');
   src.loop = true;
   const lpf = ctx.createBiquadFilter();
-  lpf.type = 'lowpass'; lpf.frequency.value = 800; lpf.Q.value = 1.2;
+  lpf.type = 'lowpass'; lpf.frequency.value = 350; lpf.Q.value = 0.8;
+  const flicker = ctx.createGain(); flicker.gain.value = 0.85;   // 内部摇曳增益（外部电平仍由 baseGain 控制）
   const baseGain = ctx.createGain(); baseGain.gain.value = 0;
-  src.connect(lpf).connect(baseGain).connect(ctx.destination);
+  src.connect(lpf).connect(flicker).connect(baseGain).connect(ctx.destination);
   src.start();
+
+  // 滤波器截止频率缓慢摇曳（±130Hz）
+  const lfo = ctx.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = 0.13;
+  const lfoAmt = ctx.createGain(); lfoAmt.gain.value = 130;
+  lfo.connect(lfoAmt).connect(lpf.frequency); lfo.start();
+  // 振幅更慢的呼吸起伏（±0.18，围绕 0.85）
+  const lfo2 = ctx.createOscillator(); lfo2.type = 'sine'; lfo2.frequency.value = 0.07;
+  const lfo2Amt = ctx.createGain(); lfo2Amt.gain.value = 0.18;
+  lfo2.connect(lfo2Amt).connect(flicker.gain); lfo2.start();
+
+  // 随机阵风：每隔几秒微调滤波器基准频率，与正弦 LFO 叠加出非机械的摇曳感
+  let stopped = false;
+  const timers = new Set();
+  const later = (fn, ms) => {
+    const id = setTimeout(() => { timers.delete(id); if (!stopped) fn(); }, ms);
+    timers.add(id); return id;
+  };
+  (function gust() {
+    later(() => {
+      lpf.frequency.setTargetAtTime(290 + Math.random() * 140, ctx.currentTime, 0.8);
+      gust();
+    }, 2000 + Math.random() * 3000);
+  })();
+
+  // —— 真实木柴噼啪：白噪极短片段(4~18ms) + 高Q带通(1200~3200Hz) + 极速衰减包络 + 随机立体声像 ——
   const crackleGain = ctx.createGain(); crackleGain.gain.value = 0;
   crackleGain.connect(ctx.destination);
-  let stopped = false, timer;
-  function scheduleCrackle() {
-    if (stopped) return;
-    timer = setTimeout(() => {
-      const o = ctx.createOscillator();
-      const og = ctx.createGain();
-      o.type = 'square'; o.frequency.value = 1500 + Math.random() * 2500;
-      og.gain.setValueAtTime(0, ctx.currentTime);
-      og.gain.linearRampToValueAtTime(0.06 + Math.random() * 0.08, ctx.currentTime + 0.005);
-      og.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.05 + Math.random() * 0.08);
-      o.connect(og).connect(crackleGain); o.start();
-      o.stop(ctx.currentTime + 0.15);
-      scheduleCrackle();
-    }, 200 + Math.random() * 600);
+
+  function crack() {
+    const t = ctx.currentTime;
+    const dur = 0.004 + Math.random() * 0.014;                 // 4~18ms 极短爆裂
+    const s = ctx.createBufferSource();
+    s.buffer = whiteBuf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 1200 + Math.random() * 2000;          // 1200~3200Hz 随机中心
+    bp.Q.value = 7 + Math.random() * 9;                        // 高 Q，脆响
+    const g = ctx.createGain();
+    const peak = 0.12 + Math.random() * 0.22;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + 0.002);      // 极快起振
+    g.gain.exponentialRampToValueAtTime(0.0008, t + dur + 0.03); // 极速衰减
+    let tail = g;
+    if (ctx.createStereoPanner) {                              // 左右声道随机偏移
+      const p = ctx.createStereoPanner();
+      p.pan.value = (Math.random() * 2 - 1) * 0.7;
+      g.connect(p); tail = p;
+    }
+    s.connect(bp).connect(g); tail.connect(crackleGain);
+    const offset = Math.random() * Math.max(0.1, whiteBuf.duration - dur - 0.05);
+    s.start(t, offset, dur + 0.06);
+    s.stop(t + dur + 0.08);
   }
-  scheduleCrackle();
-  return { src, baseGain, crackleGain, stop: () => { stopped = true; clearTimeout(timer); } };
+
+  (function schedule() {
+    later(() => {
+      crack();
+      if (Math.random() < 0.3) {                               // 偶尔 2~3 声连续密集小爆裂
+        const n = 1 + Math.floor(Math.random() * 2);
+        for (let i = 0; i < n; i++) later(crack, 30 + Math.random() * 70);
+      }
+      schedule();
+    }, 180 + Math.random() * 650);
+  })();
+
+  return {
+    src, baseGain, crackleGain,
+    stop: () => {
+      stopped = true;
+      timers.forEach(clearTimeout); timers.clear();
+      try { lfo.stop(); lfo2.stop(); } catch (e) {}
+    },
+  };
 }
 
 function buildCafe() {
   const ctx = audioCtx;
-  const src = ctx.createBufferSource();
-  src.buffer = createNoiseBuffer(ctx, 'pink');
-  src.loop = true;
-  const bp = ctx.createBiquadFilter();
-  bp.type = 'bandpass'; bp.frequency.value = 700; bp.Q.value = 0.6;
-  const lfo = ctx.createOscillator();
-  const lfoGain = ctx.createGain();
-  lfo.frequency.value = 0.15; lfoGain.gain.value = 200;
-  lfo.connect(lfoGain).connect(bp.frequency); lfo.start();
-  const gain = ctx.createGain(); gain.gain.value = 0;
-  src.connect(bp).connect(gain).connect(ctx.destination);
-  src.start();
-  return { src, gain, lfo };
+  // 主输出 gain（保留 node.gain 契约，外部电平/淡入淡出仍作用于此）
+  const master = ctx.createGain(); master.gain.value = 0;
+  master.connect(ctx.destination);
+
+  // —— 温暖室内空气底噪：粉红噪音 → 低通 ~250Hz，作为最平稳的包裹基底 ——
+  const roomSrc = ctx.createBufferSource();
+  roomSrc.buffer = createNoiseBuffer(ctx, 'pink'); roomSrc.loop = true;
+  const roomLpf = ctx.createBiquadFilter();
+  roomLpf.type = 'lowpass'; roomLpf.frequency.value = 250; roomLpf.Q.value = 0.5;
+  const roomGain = ctx.createGain(); roomGain.gain.value = 0.5;
+  roomSrc.connect(roomLpf).connect(roomGain).connect(master);
+  roomSrc.start();
+
+  // —— 朦胧遥远的人群呢喃：4 路带通粉红噪音，缓慢潮汐起伏 + 错峰淡入淡出留白 ——
+  const formants = [320, 430, 560, 720];          // 下移到更柔和的 300~750Hz 区间
+  const chatterLfos = [];                          // 仅保留极慢的潮汐 LFO（0.12~0.45Hz）
+  const voiceGains = [];                           // 每路通道增益，供错峰淡入淡出调度
+  let stopped = false;
+  const timers = new Set();
+  const later = (fn, ms) => {
+    const id = setTimeout(() => { timers.delete(id); if (!stopped) fn(); }, ms);
+    timers.add(id); return id;
+  };
+
+  formants.forEach((fc, i) => {
+    const s = ctx.createBufferSource();
+    s.buffer = createNoiseBuffer(ctx, 'pink'); s.loop = true;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass'; bp.frequency.value = fc; bp.Q.value = 0.7;   // 低 Q，含混朦胧
+    const cg = ctx.createGain(); cg.gain.value = 0.0001;               // 默认近乎静默，由调度器淡入
+    voiceGains.push(cg);
+
+    // 极缓慢的潮汐式起伏：LFO 不直接抖动音量（避免留白段仍有可闻震颤），
+    // 而是缓慢扫动带通中心频率（±40Hz），让音色像远处声浪般明暗呼吸，频率 0.12~0.45Hz（2.5~8s 一次）
+    const lfo = ctx.createOscillator(); lfo.type = 'sine';
+    lfo.frequency.value = 0.12 + Math.random() * 0.33;                 // 0.12 ~ 0.45 Hz
+    const depth = ctx.createGain(); depth.gain.value = 40;             // 频率调制量 ±40Hz
+    lfo.connect(depth).connect(bp.frequency);
+    lfo.start(); chatterLfos.push(lfo);
+
+    let tail = cg;
+    if (ctx.createStereoPanner) {                                       // 左右轻微错开，营造空间感
+      const p = ctx.createStereoPanner();
+      p.pan.value = (i % 2 ? 0.32 : -0.32) + (Math.random() * 0.16 - 0.08);
+      cg.connect(p); tail = p;
+    }
+    s.connect(bp).connect(cg); tail.connect(master);
+    s.start();
+
+    // 错峰出现：每路独立「淡入(3~6s) → 柔和淡出 → 安静留白(2~5s)」循环，初始相位错开
+    const peak = 0.05 + Math.random() * 0.02;                          // 整体人声增益压低，遥远呢喃
+    function cycle() {
+      if (stopped) return;
+      const now = ctx.currentTime;
+      const fadeIn = 1.2 + Math.random() * 1.3;                        // 平缓淡入
+      const hold = 3 + Math.random() * 3;                              // 持续 3~6 秒
+      const fadeOut = 1.4 + Math.random() * 1.2;                       // 柔和淡出
+      const rest = 2000 + Math.random() * 3000;                        // 安静 2~5 秒
+      cg.gain.cancelScheduledValues(now);
+      cg.gain.setValueAtTime(Math.max(0.0001, cg.gain.value), now);
+      cg.gain.linearRampToValueAtTime(peak, now + fadeIn);
+      cg.gain.setValueAtTime(peak, now + fadeIn + hold);
+      cg.gain.linearRampToValueAtTime(0.0001, now + fadeIn + hold + fadeOut);
+      later(cycle, (fadeIn + hold + fadeOut) * 1000 + rest);
+    }
+    later(cycle, i * (900 + Math.random() * 700));                     // 各路错开启动，避免齐鸣
+  });
+
+  // —— 咖啡馆细节音效：间隔拉长到 12~25 秒，音量更轻柔，营造安静午后节奏 ——
+  const whiteBuf = createNoiseBuffer(ctx, 'white');
+
+  // 陶瓷杯勺轻碰：2400Hz + 4200Hz 正弦泛音，短衰减、克制音量
+  function clink() {
+    const t = ctx.currentTime;
+    [2400, 4200].forEach((f, idx) => {
+      const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f;
+      const g = ctx.createGain();
+      const peak = (idx === 0 ? 0.022 : 0.011) * (0.6 + Math.random() * 0.5);  // 比原先更轻
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(peak, t + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.4 + Math.random() * 0.3);
+      o.connect(g).connect(master); o.start(t); o.stop(t + 0.8);
+    });
+  }
+  // 意式咖啡机打奶泡蒸汽：~2800Hz 带通白噪，1.5~2.5s 淡入淡出，轻柔
+  function steam() {
+    const t = ctx.currentTime;
+    const dur = 1.5 + Math.random();
+    const s = ctx.createBufferSource(); s.buffer = whiteBuf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass'; bp.frequency.value = 2800; bp.Q.value = 1.4;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.022, t + dur * 0.35);       // 峰值压到 0.022
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(bp).connect(g).connect(master);
+    const off = Math.random() * Math.max(0.1, whiteBuf.duration - dur - 0.1);
+    s.start(t, off, dur + 0.1); s.stop(t + dur + 0.15);
+  }
+
+  (function scheduleDetail() {
+    later(() => {
+      if (Math.random() < 0.55) clink(); else steam();
+      scheduleDetail();
+    }, 12000 + Math.random() * 13000);                                // 12~25 秒一次
+  })();
+
+  return {
+    src: roomSrc, gain: master, lfos: chatterLfos,
+    stop: () => {
+      stopped = true;
+      timers.forEach(clearTimeout); timers.clear();
+      chatterLfos.forEach(l => { try { l.stop(); } catch (e) {} });
+      voiceGains.forEach(g => { try { g.gain.cancelScheduledValues(ctx.currentTime); g.gain.value = 0.0001; } catch (e) {} });
+    },
+  };
 }
 
 function ensureSound(name) {
@@ -1096,9 +1387,10 @@ window.addEventListener('resize', resizeCanvas);
 
 // 粒子系统
 const particles = {
-  rain: [],   // { x, y, speed, length, opacity }
+  rain: [],   // { x, y, speed, length, opacity, width, layer }
   fire: [],   // { x, y, vx, vy, life, maxLife, size }
-  cafe: []    // { x, y, vx, vy, life, maxLife, size } 暖雾 + 浮动光斑
+  cafe: [],   // { kind: fog | glow | dust, ... }
+  ripples: [] // 雨天地表涟漪 { x, y, r, maxR, grow, alpha }
 };
 
 function updateSceneFlags() {
@@ -1109,17 +1401,29 @@ function updateSceneFlags() {
 
 function spawnRain() {
   const W = window.innerWidth, H = window.innerHeight;
-  const density = Math.floor(200 + state.volumes.rain * 2.5);
+  const density = Math.floor(220 + state.volumes.rain * 2.6);
   particles.rain.length = density;
+  // 三层景深：back 细腻暗淡 / mid 常规 / front 稍长稍亮的前景雨丝
+  const layerCfg = {
+    back:  { ratio: 0.5,  len: [10, 18], speed: [6, 9],   op: [0.18, 0.26], w: 0.8 },
+    mid:   { ratio: 0.35, len: [16, 28], speed: [9, 13],  op: [0.26, 0.36], w: 1.1 },
+    front: { ratio: 0.15, len: [28, 42], speed: [13, 18], op: [0.38, 0.50], w: 1.5 }
+  };
   for (let i = 0; i < density; i++) {
+    const r = Math.random();
+    const layer = r < layerCfg.back.ratio ? 'back' : (r < layerCfg.back.ratio + layerCfg.mid.ratio ? 'mid' : 'front');
+    const cfg = layerCfg[layer];
     particles.rain[i] = {
       x: Math.random() * W,
       y: Math.random() * H - H,
-      speed: 7 + Math.random() * 6,
-      length: 12 + Math.random() * 18,
-      opacity: 0.08 + Math.random() * 0.15
+      layer,
+      speed: cfg.speed[0] + Math.random() * (cfg.speed[1] - cfg.speed[0]),
+      length: cfg.len[0] + Math.random() * (cfg.len[1] - cfg.len[0]),
+      opacity: cfg.op[0] + Math.random() * (cfg.op[1] - cfg.op[0]),
+      width: cfg.w
     };
   }
+  particles.ripples.length = 0;
 }
 
 function spawnFire() {
@@ -1144,32 +1448,54 @@ function createEmber() {
 
 function spawnCafe() {
   particles.cafe.length = 0;
-  // 暖雾颗粒
-  for (let i = 0; i < 50; i++) {
+  const vol = state.volumes.cafe / 100;
+  const W = window.innerWidth, H = window.innerHeight;
+
+  // 暖雾颗粒：数量随音量增强，基础不透明度提升到 0.10~0.18
+  const fogCount = Math.floor(38 + vol * 24);
+  for (let i = 0; i < fogCount; i++) {
     particles.cafe.push({
       kind: 'fog',
-      x: Math.random() * window.innerWidth,
-      y: window.innerHeight + Math.random() * 120,
+      x: Math.random() * W,
+      y: H + Math.random() * 140,
       vx: (Math.random() - 0.5) * 0.3,
       vy: -(0.25 + Math.random() * 0.5),
       life: 0,
       maxLife: 260 + Math.random() * 200,
-      size: 40 + Math.random() * 60,
-      opacity: 0.02 + Math.random() * 0.05
+      size: 50 + Math.random() * 70,
+      opacity: 0.1 + Math.random() * 0.08
     });
   }
-  // 浮动小光斑
-  for (let i = 0; i < 6; i++) {
+  // 焦外光斑 Bokeh：15~20+ 个，大小错落、独立呼吸相位，基础不透明度 0.12~0.25
+  const glowCount = Math.floor(15 + vol * 8);
+  for (let i = 0; i < glowCount; i++) {
     particles.cafe.push({
       kind: 'glow',
-      x: Math.random() * window.innerWidth,
-      y: Math.random() * window.innerHeight * 0.6 + 40,
+      x: Math.random() * W,
+      y: Math.random() * H * 0.7 + 30,
       vx: (Math.random() - 0.5) * 0.25,
       vy: (Math.random() - 0.5) * 0.2,
       life: 0,
       maxLife: 400 + Math.random() * 300,
-      size: 60 + Math.random() * 100,
-      opacity: 0.05 + Math.random() * 0.05
+      size: 28 + Math.random() * 110,
+      opacity: 0.12 + Math.random() * 0.13,
+      phase: Math.random() * Math.PI * 2
+    });
+  }
+  // 金色微光浮尘：细小光点在空气中缓缓飘动
+  const dustCount = Math.floor(34 + vol * 18);
+  for (let i = 0; i < dustCount; i++) {
+    particles.cafe.push({
+      kind: 'dust',
+      x: Math.random() * W,
+      y: Math.random() * H,
+      vx: (Math.random() - 0.5) * 0.18,
+      vy: -(0.08 + Math.random() * 0.22),
+      life: 0,
+      maxLife: 320 + Math.random() * 260,
+      size: 0.8 + Math.random() * 1.8,
+      opacity: 0.15 + Math.random() * 0.2,
+      phase: Math.random() * Math.PI * 2
     });
   }
 }
@@ -1178,34 +1504,60 @@ function drawRain() {
   const ctx = sceneCtx;
   const W = window.innerWidth, H = window.innerHeight;
   const intensity = state.activeSounds.rain && !state.masterMuted ? (state.volumes.rain / 100) : 0;
-  if (intensity <= 0.02) return;
+  if (intensity <= 0.02) { particles.ripples.length = 0; return; }
 
   if (particles.rain.length === 0) spawnRain();
+  // 默认音量 60% 时 volScale=1（默认即清晰可见），调高音量明暗/密度自然增强，封顶 1.5
+  const volScale = Math.min(1.5, intensity / 0.6);
 
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
+  ctx.lineCap = 'round';
   for (const p of particles.rain) {
-    p.x += p.speed * 0.35; // 轻微斜向
+    p.x += p.speed * 0.35; // 轻微斜向（约 15°）
     p.y += p.speed;
     if (p.y > H + 20) {
       p.y = -20;
       p.x = Math.random() * W + 80;
     }
-    // 斜向雨滴（约 15°）
+    const alpha = Math.min(0.6, p.opacity * volScale);
+    // 斜向雨滴渐变
     const grad = ctx.createLinearGradient(p.x, p.y, p.x - p.length * 0.26, p.y - p.length * 0.96);
-    grad.addColorStop(0, `rgba(180, 210, 240, ${p.opacity * intensity})`);
+    grad.addColorStop(0, `rgba(180, 210, 240, ${alpha})`);
     grad.addColorStop(1, 'rgba(180, 210, 240, 0)');
     ctx.strokeStyle = grad;
-    ctx.lineWidth = 1.2;
+    ctx.lineWidth = p.width;
     ctx.beginPath();
     ctx.moveTo(p.x, p.y);
     ctx.lineTo(p.x - p.length * 0.26, p.y - p.length * 0.96);
     ctx.stroke();
   }
-  // 底部涟漪（极淡）
+
+  // 底部动态涟漪：按音量概率在屏幕底部随机生成，椭圆扩散并淡出
+  const spawnChance = 0.05 + volScale * 0.12;
+  if (Math.random() < spawnChance && particles.ripples.length < 48) {
+    particles.ripples.push({
+      x: Math.random() * W,
+      y: H - (4 + Math.random() * 26),
+      r: 1,
+      maxR: 18 + Math.random() * 28,
+      grow: 0.35 + Math.random() * 0.5,
+      alpha: 0.4 + Math.random() * 0.2
+    });
+  }
   ctx.globalCompositeOperation = 'source-over';
-  ctx.fillStyle = `rgba(140, 175, 220, ${0.03 * intensity})`;
-  ctx.fillRect(0, H - 2, W, 2);
+  for (let i = particles.ripples.length - 1; i >= 0; i--) {
+    const rp = particles.ripples[i];
+    rp.r += rp.grow;
+    const t = rp.r / rp.maxR;
+    if (t >= 1) { particles.ripples.splice(i, 1); continue; }
+    const a = rp.alpha * (1 - t) * volScale;
+    ctx.strokeStyle = `rgba(170, 200, 235, ${a})`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(rp.x, rp.y, rp.r, rp.r * 0.32, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
   ctx.restore();
 }
 
@@ -1250,6 +1602,8 @@ function drawCafe() {
   if (intensity <= 0.02) return;
 
   if (particles.cafe.length === 0) spawnCafe();
+  // 默认音量 45% 时 volScale=1（默认即清晰），调高音量明暗自然增强，封顶 1.5
+  const volScale = Math.min(1.5, intensity / 0.45);
 
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
@@ -1262,16 +1616,21 @@ function drawCafe() {
       // 重生
       if (p.kind === 'fog') {
         p.x = Math.random() * W;
-        p.y = H + Math.random() * 120;
+        p.y = H + Math.random() * 140;
+      } else if (p.kind === 'dust') {
+        p.x = Math.random() * W;
+        p.y = H * 0.9 + Math.random() * 40;
       } else {
         p.x = Math.random() * W;
-        p.y = Math.random() * H * 0.6 + 40;
+        p.y = Math.random() * H * 0.7 + 30;
       }
       p.life = 0; continue;
     }
     const fade = Math.sin(lifeRatio * Math.PI);
-    const alpha = p.opacity * fade * intensity;
+
     if (p.kind === 'fog') {
+      // 底部升腾暖雾，可见度提升
+      const alpha = p.opacity * fade * volScale;
       const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size);
       g.addColorStop(0, `rgba(230, 195, 150, ${alpha})`);
       g.addColorStop(1, 'rgba(230, 195, 150, 0)');
@@ -1279,12 +1638,24 @@ function drawCafe() {
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
       ctx.fill();
-    } else {
-      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size);
-      g.addColorStop(0, `rgba(245, 210, 165, ${alpha * 0.7})`);
-      g.addColorStop(0.4, `rgba(220, 180, 130, ${alpha * 0.3})`);
+    } else if (p.kind === 'glow') {
+      // 焦外光斑：柔和径向渐变 + 独立缓慢呼吸明暗与轻微缩放
+      const breathe = 0.72 + 0.28 * Math.sin(p.life * 0.03 + p.phase);
+      const alpha = p.opacity * fade * breathe * volScale;
+      const r = p.size * (0.94 + 0.08 * Math.sin(p.life * 0.03 + p.phase));
+      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+      g.addColorStop(0, `rgba(245, 212, 168, ${alpha})`);
+      g.addColorStop(0.45, `rgba(220, 180, 130, ${alpha * 0.45})`);
       g.addColorStop(1, 'rgba(220, 180, 130, 0)');
       ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // 金色浮尘：细小光点 + 轻柔闪烁
+      const twinkle = 0.6 + 0.4 * Math.sin(p.life * 0.06 + p.phase);
+      const alpha = p.opacity * fade * twinkle * volScale;
+      ctx.fillStyle = `rgba(255, 224, 175, ${alpha})`;
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
       ctx.fill();
@@ -1316,24 +1687,10 @@ function calcYearProgress() {
   const end = new Date(now.getFullYear() + 1, 0, 1);
   return { label: '今年已度过', pct: (now - start) / (end - start) * 100 };
 }
-function calcLifeProgress() {
-  if (!state.birthDate) return null;
-  const birth = new Date(state.birthDate);
-  if (isNaN(birth.getTime())) return null;
-  const end = new Date(birth.getFullYear() + 80, birth.getMonth(), birth.getDate());
-  const now = new Date();
-  const p = Math.min(100, Math.max(0, (now - birth) / (end - birth) * 100));
-  return { label: '人生已度过', pct: p };
-}
 
 function renderBottomBar() {
-  let info;
-  if (state.showLifeProgress) {
-    info = calcLifeProgress();
-    if (!info) { info = calcYearProgress(); state.showLifeProgress = false; }
-  } else {
-    info = calcYearProgress();
-  }
+  // 固定显示年度进度（人生进度功能已移除）
+  const info = calcYearProgress();
   $progressLabel.textContent = info.label;
   $progressValue.textContent = info.pct.toFixed(2) + '%';
   const t = todayStr();
@@ -1347,9 +1704,18 @@ const MOOD_NAMES = {
   'mood-pink': '开心',
   'mood-amber': '充实',
   'mood-green': '松弛',
-  'mood-blue': '平静',
+  'mood-blue': '难过',
   'mood-purple': '敏感',
   'mood-stone': '平淡',
+};
+/* 各情绪对应的 RGB 三元组（与 .pixel-cell.mood-* 配色一致），用于按钮微光透出 */
+const MOOD_COLORS = {
+  'mood-pink':   '235, 145, 175',
+  'mood-amber':  '220, 180, 110',
+  'mood-green':  '130, 190, 150',
+  'mood-blue':   '130, 160, 220',
+  'mood-purple': '170, 140, 210',
+  'mood-stone':  '170, 175, 185',
 };
 
 function renderPixelGrid() {
@@ -1404,6 +1770,38 @@ function renderPixelGrid() {
 
     cell.addEventListener('click', e => openMoodPopover(e, dateKey));
     $pixelGrid.appendChild(cell);
+  }
+  // 像素格重绘后同步右下角「记录今日心情」按钮的记录状态（保存/清除/实时选色都会走到这里）
+  updateLightTodayBtn();
+}
+
+// 同步右下角按钮：根据今日是否已记录、是否有情绪色，切换文案与微光样式
+function updateLightTodayBtn() {
+  const btn = document.getElementById('btnLightToday');
+  if (!btn) return;
+  const label = btn.querySelector('.mood-capsule-label');
+  const star = btn.querySelector('.mood-capsule-star');
+  const rec = state.moods[todayStr()];
+
+  // 先复位到默认态
+  btn.classList.remove('recorded', 'noted');
+  btn.style.removeProperty('--mood-rgb');
+  star.textContent = '✦';
+
+  // 未记录（或空对象）→ 默认「记录今日心情」
+  if (!rec || (!rec.mood && !rec.note)) {
+    label.textContent = '记录今日心情';
+    return;
+  }
+  // 选了情绪色 → 透出对应情绪色微光，文案「今日：情绪名」
+  if (rec.mood && MOOD_NAMES[rec.mood]) {
+    label.textContent = `今日：${MOOD_NAMES[rec.mood]}`;
+    btn.classList.add('recorded');
+    btn.style.setProperty('--mood-rgb', MOOD_COLORS[rec.mood] || MOOD_COLORS['mood-stone']);
+  } else {
+    // 只有微记、没选颜色 → 中性弱高亮「今日已记」
+    label.textContent = '今日已记';
+    btn.classList.add('noted');
   }
 }
 
@@ -1516,29 +1914,27 @@ document.addEventListener('click', e => {
 // ---------- 设置面板 ----------
 const $settings = document.getElementById('settingsPanel');
 const $overlay = document.getElementById('overlay');
-const $birth = document.getElementById('birthDate');
 const $cFocus = document.getElementById('customFocus');
 const $cShort = document.getElementById('customShort');
 const $cLong = document.getElementById('customLong');
 
 function openSettings() {
-  $birth.value = state.birthDate;
-  $cFocus.value = state.phaseMins.focus;
-  $cShort.value = state.phaseMins.short;
-  $cLong.value = state.phaseMins.long;
+  // 设置面板仍以「分钟」为单位，回填时由秒换算（四舍五入到分钟）
+  $cFocus.value = Math.round(state.phaseSecs.focus / 60);
+  $cShort.value = Math.round(state.phaseSecs.short / 60);
+  $cLong.value = Math.round(state.phaseSecs.long / 60);
   $settings.classList.add('show');
   $overlay.classList.add('show');
 }
 function closeSettings() { $settings.classList.remove('show'); $overlay.classList.remove('show'); }
 function saveSettings() {
-  state.birthDate = $birth.value;
-  LS.set('birthDate', state.birthDate);
-  state.phaseMins.focus = Math.max(1, parseInt($cFocus.value) || 25);
-  state.phaseMins.short = Math.max(1, parseInt($cShort.value) || 5);
-  state.phaseMins.long = Math.max(1, parseInt($cLong.value) || 15);
-  LS.set('phaseMins', state.phaseMins);
+  // 输入的分钟数 ×60 后按秒精确存入 phaseSecs
+  state.phaseSecs.focus = Math.max(1, parseInt($cFocus.value) || 25) * 60;
+  state.phaseSecs.short = Math.max(1, parseInt($cShort.value) || 5) * 60;
+  state.phaseSecs.long = Math.max(1, parseInt($cLong.value) || 15) * 60;
+  LS.set('phaseSecs', state.phaseSecs);
   if (!state.running) {
-    state.timeLeft = state.phaseMins[state.phase] * 60;
+    state.timeLeft = state.phaseSecs[state.phase];
     renderTimer();
   }
   updatePhaseUI();
@@ -1583,16 +1979,12 @@ document.querySelectorAll('.phase-pill[data-phase]').forEach(btn => {
 document.getElementById('btnToggle').addEventListener('click', toggleRun);
 document.getElementById('btnReset').addEventListener('click', resetTimer);
 
-document.getElementById('btnLifeSwitch').addEventListener('click', () => {
-  if (!state.birthDate) { openSettings(); return; }
-  state.showLifeProgress = !state.showLifeProgress;
-  LS.set('showLifeProgress', state.showLifeProgress);
-  renderBottomBar();
-});
-document.getElementById('btnLightToday').addEventListener('click', () => {
-  const today = new Date();
-  const d = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
-  const cell = document.querySelector(`.pixel-cell[data-date="${d}"]`);
+// 「记录今日心情」：点击打开今日像素格的编辑弹窗，由用户自选情绪色与微记（不再自动赋值）
+const $btnLightToday = document.getElementById('btnLightToday');
+$btnLightToday.addEventListener('click', e => {
+  // 阻止冒泡：避免原始点击到达 document 的全局关闭逻辑而立刻关掉弹窗
+  e.stopPropagation();
+  const cell = document.querySelector(`.pixel-cell[data-date="${todayStr()}"]`);
   if (cell) cell.click();
 });
 
@@ -1615,6 +2007,8 @@ document.querySelectorAll('.sound-pill').forEach(pill => {
     updateSceneFlags();
   });
 
+  // 阻止滑块上的 click 冒泡到 .sound-pill，避免拖动调音量松手时误触发环境音开关
+  volInput.addEventListener('click', e => e.stopPropagation());
   volInput.addEventListener('input', () => {
     state.volumes[name] = parseInt(volInput.value);
     LS.set('volumes', state.volumes);
